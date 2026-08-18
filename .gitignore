@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 pytest-cache-files-*/
+pytest-tmp-*/
 .ruff_cache/
 
 # 本地配置与密钥
