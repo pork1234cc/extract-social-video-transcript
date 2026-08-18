@@ -7,7 +7,6 @@ import sys
 import unittest
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SKILL_ROOT = PROJECT_ROOT / "extract-social-video-transcript"
 CLI_PATH = SKILL_ROOT / "scripts" / "extract_transcript.py"
