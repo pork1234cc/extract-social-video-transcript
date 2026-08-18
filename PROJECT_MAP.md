@@ -14,6 +14,15 @@ E:\8-口播文案提取SKILL\
 │   ├── references\
 │   │   ├── configuration.md
 │   │   └── tikhub-api.md
+│   ├── tools\wechat-decrypt\
+│   │   ├── bridge.mjs
+│   │   ├── worker.html
+│   │   ├── package.json
+│   │   ├── package-lock.json
+│   │   └── vendor\
+│   │       ├── LICENSE
+│   │       ├── wasm_video_decode.js
+│   │       └── wasm_video_decode.wasm
 │   └── scripts\
 │       ├── extract_transcript.py
 │       └── spoken_transcript\
@@ -21,6 +30,7 @@ E:\8-口播文案提取SKILL\
 │           ├── errors.py
 │           ├── input_parser.py
 │           ├── models.py
+│           ├── workflow.py
 │           ├── providers\
 │           │   ├── __init__.py
 │           │   ├── base.py
@@ -38,7 +48,7 @@ E:\8-口播文案提取SKILL\
 │   ├── fixtures\
 │   ├── integration\
 │   └── unit\
-│       └── test_scaffold.py
+│       └── test_*.py
 ├── docs\
 │   └── DESIGN.md
 ├── .env.example
@@ -54,19 +64,22 @@ E:\8-口播文案提取SKILL\
 | 文件/目录 | 用途 | 状态 |
 | --- | --- | --- |
 | `extract-social-video-transcript/SKILL.md` | Skill 触发条件与执行流程 | 已创建 |
-| `extract-social-video-transcript/scripts/extract_transcript.py` | 命令行入口 | 骨架完成 |
-| `spoken_transcript/providers/tikhub.py` | 三平台 TikHub 解析 | 待开发 |
-| `spoken_transcript/media/wechat_decryptor.py` | 视频号本地解密 | 待开发 |
-| `spoken_transcript/media/audio_extractor.py` | FFmpeg 音频提取 | 待开发 |
-| `spoken_transcript/transcription/qwen.py` | Qwen ASR | 待开发 |
-| `tests/unit/` | 单元测试 | 骨架完成 |
-| `tests/integration/` | 真实 API 与媒体流程测试 | 待开发 |
-| `docs/DESIGN.md` | 已确认设计与待确认事项 | 已创建 |
+| `extract-social-video-transcript/scripts/extract_transcript.py` | 命令行入口 | 已实现 |
+| `spoken_transcript/workflow.py` | 三平台统一临时文件流水线 | 已实现 |
+| `spoken_transcript/providers/tikhub.py` | 三平台 TikHub 解析 | 已实现，模拟响应已测试 |
+| `spoken_transcript/media/wechat_decryptor.py` | 视频号本地解密 | 已实现，真实本地样本已验证 |
+| `tools/wechat-decrypt/` | Node + Playwright + WASM 密钥流桥接 | 已实现 |
+| `spoken_transcript/media/audio_extractor.py` | FFmpeg 音频提取与 ffprobe | 已实现 |
+| `spoken_transcript/transcription/qwen.py` | Qwen ASR 与 180 秒分块 | 已实现，模拟响应已测试 |
+| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 57 通过，1 默认跳过 |
+| `tests/integration/` | 三平台在线 API 与 ASR 验收 | 待用户授权付费执行 |
+| `docs/DESIGN.md` | 已确认设计、实现状态与外部验收项 | 已同步 |
 
 ## 禁止修改或提交
 
 - `.venv/`：本地自动生成的虚拟环境。
 - `.env`：本地 API 密钥和敏感配置。
+- `node_modules/`：本地 Node 依赖；通过 `npm ci` 重建。
 - `__pycache__/`、`.pytest_cache/`、`.ruff_cache/`：自动生成缓存。
 - 任务临时视频、音频、Token 和解密密钥。
 
@@ -75,3 +88,4 @@ E:\8-口播文案提取SKILL\
 | 日期 | 变更内容 |
 | --- | --- |
 | 2026-08-18 | 创建 Python 3.12 虚拟环境、标准 Skill 入口和三平台模块骨架 |
+| 2026-08-18 | 完成 TikHub、下载、视频号本地解密、FFmpeg、Qwen、工作流和 CLI；真实视频号样本通过验证 |
