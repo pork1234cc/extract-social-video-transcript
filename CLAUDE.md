@@ -68,5 +68,4 @@ D:\python12\python.exe -X utf8 C:\Users\Administrator\.codex\skills\.system\skil
 ## Reference
 
 - 项目目录树：`PROJECT_MAP.md`
-- 设计文档：`docs/DESIGN.md`
 - Skill 入口：`extract-social-video-transcript/SKILL.md`

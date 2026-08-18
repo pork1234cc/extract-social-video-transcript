@@ -37,16 +37,16 @@ TikHub 和 Qwen 均可能产生调用费用。初始化、环境检查和自动�
 ### Windows PowerShell
 
 ```powershell
-git clone <repository-url>
-Set-Location <repository-directory>
+git clone https://github.com/pork1234cc/extract-social-video-transcript.git
+Set-Location .\extract-social-video-transcript
 py -3.12 .\scripts\bootstrap.py
 ```
 
 ### macOS 或 Linux
 
 ```bash
-git clone <repository-url>
-cd <repository-directory>
+git clone https://github.com/pork1234cc/extract-social-video-transcript.git
+cd extract-social-video-transcript
 python3.12 scripts/bootstrap.py
 ```
 
@@ -187,4 +187,4 @@ py -3.12 .\scripts\bootstrap.py --dev
 - 下载只允许 HTTPS 公网地址，并限制媒体大小和重定向目标。
 - 成功或失败后都会清理任务临时媒体。
 
-更详细的环境变量和限制见 [`extract-social-video-transcript/references/configuration.md`](extract-social-video-transcript/references/configuration.md)，实现设计见 [`docs/DESIGN.md`](docs/DESIGN.md)。
+更详细的环境变量和限制见 [`extract-social-video-transcript/references/configuration.md`](extract-social-video-transcript/references/configuration.md)。

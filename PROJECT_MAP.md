@@ -56,8 +56,6 @@ E:\8-口播文案提取SKILL\
 │   └── unit\
 │       ├── test_bootstrap.py
 │       └── test_*.py
-├── docs\
-│   └── DESIGN.md
 ├── .env.example
 ├── .gitignore
 ├── AGENTS.md
@@ -87,7 +85,6 @@ E:\8-口播文案提取SKILL\
 | `spoken_transcript/transcription/formatter.py` | 纯文本、清洗逐字稿 Markdown、真实时间戳和 SRT 格式化 | 已实现 |
 | `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 70 通过，1 默认跳过 |
 | `tests/integration/` | 三平台在线 API 与 ASR 验收 | 抖音、视频号已通过，小红书待授权 |
-| `docs/DESIGN.md` | 已确认设计、实现状态与外部验收项 | 已同步 |
 
 ## 禁止修改或提交
 
@@ -108,3 +105,4 @@ E:\8-口播文案提取SKILL\
 | 2026-08-18 | 输出目录模式改为使用逐字稿前 8 个有效文字与采集时间自动命名 Markdown |
 | 2026-08-18 | 根据确认要求移除 Markdown 分句逐字稿，只保留基础信息和清洗逐字稿 |
 | 2026-08-18 | 新增 Codex/Claude Code 仓库级发现入口、跨平台初始化脚本和完整 README |
+| 2026-08-18 | 从公开仓库移除内部设计文档，并清理所有引用 |
