@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from spoken_transcript.errors import (
     ProviderAuthError,
+    ProviderError,
     ProviderTransientError,
     UnsupportedContentError,
 )
@@ -128,6 +129,49 @@ def test_resolve_wechat_keeps_url_token_and_key_from_one_response() -> None:
     assert descriptor.decrypt_key == "9876543210123456789"
     assert descriptor.decrypt_scheme == "isaac64-xor-first-128k"
     assert descriptor.is_encrypted is True
+
+
+def test_wechat_missing_media_reports_safe_response_shape() -> None:
+    """字段不匹配时只报告结构和请求 ID，不得泄露媒体凭据。"""
+
+    requester = FakeRequester(
+        [
+            {
+                "code": 200,
+                "request_id": "wx-shape-request",
+                "data": {
+                    "objects": [
+                        {
+                            "objectDesc": {
+                                "media": [
+                                    {
+                                        "url": "https://sensitive.example/video.mp4",
+                                        "urlToken": "&token=sensitive-token",
+                                        "decodeKey": "9876543210123456789",
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            }
+        ]
+    )
+
+    with pytest.raises(ProviderError) as error_info:
+        make_provider(requester).resolve(
+            Platform.WECHAT_CHANNELS,
+            "https://weixin.qq.com/sph/example",
+        )
+
+    message = str(error_info.value)
+    assert "wx-shape-request" in message
+    assert "objects" in message
+    assert "objectDesc" in message
+    assert "sensitive.example" not in message
+    assert "sensitive-token" not in message
+    assert "9876543210123456789" not in message
+    assert len(requester.calls) == 1
 
 
 def test_resolve_xiaohongshu_video_note() -> None:

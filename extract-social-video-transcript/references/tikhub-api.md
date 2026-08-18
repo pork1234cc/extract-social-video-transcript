@@ -34,6 +34,10 @@ Content-Type: application/json
 }
 ```
 
+- 分享链接场景只传 `share_url` 这一种作品定位参数；不要补空的 `object_id`、`export_id` 或 `object_nonce_id`。
+- `raw` 只是响应结构控制参数，不是作品定位参数；当前实现显式使用 `false` 获取适合下载的精简结构。
+- Swagger 中同时展示多个空字段是请求模型示例，不代表正常调用需要发送这些空字段。
+
 重点字段：
 
 ```text
@@ -61,6 +65,7 @@ GET /api/v1/xiaohongshu/app_v2/get_video_note_detail?share_text=...
 - 可重试：连接超时、读取超时、429、5xx、明确的临时上游错误。
 - 不重试：401、403、参数错误、余额不足、私密、删除、图文笔记。
 - 最大重试次数默认 3；使用指数退避和随机抖动。
+- 视频号响应缺少成对媒体地址和密钥时，只记录 `request_id` 与有限深度字段路径，不记录 URL、Token、`decode_key` 或其他字段值。
 
 ## 官方资料
 

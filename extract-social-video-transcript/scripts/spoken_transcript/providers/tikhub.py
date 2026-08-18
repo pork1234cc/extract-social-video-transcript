@@ -284,6 +284,40 @@ def _duration_seconds(value: Any) -> float | None:
     return duration / 1000 if duration > 10_000 else duration
 
 
+def _safe_field_paths(
+    value: Any,
+    prefix: str = "data",
+    depth: int = 0,
+) -> list[str]:
+    """只收集有限深度的字段路径，绝不包含字段值。"""
+
+    if depth >= 5:
+        return []
+    paths: list[str] = []
+    if isinstance(value, dict):
+        for key, child in list(value.items())[:20]:
+            safe_key = "".join(
+                char for char in str(key) if char.isalnum() or char in {"_", "-"}
+            )[:40]
+            child_path = f"{prefix}.{safe_key or 'field'}"
+            paths.append(child_path)
+            paths.extend(_safe_field_paths(child, child_path, depth + 1))
+    elif isinstance(value, list):
+        list_path = f"{prefix}[]"
+        paths.append(list_path)
+        if value:
+            paths.extend(_safe_field_paths(value[0], list_path, depth + 1))
+    return paths[:40]
+
+
+def _wechat_response_diagnostic(response: Mapping[str, Any]) -> str:
+    """生成不含媒体地址、Token 或密钥值的视频号响应摘要。"""
+
+    request_id = " ".join(str(response.get("request_id") or "missing").split())[:100]
+    paths = _safe_field_paths(response.get("data"))
+    return f"request_id={request_id}; fields={','.join(paths) or 'data'}"
+
+
 def _normalize_douyin(response: dict[str, Any], source_url: str) -> MediaDescriptor:
     """将抖音 App V3 响应转换为统一媒体描述。"""
 
@@ -322,7 +356,10 @@ def _normalize_wechat(response: dict[str, Any], source_url: str) -> MediaDescrip
     download_url = full_url or _join_url_token(base_url, url_token)
     decrypt_key = str(media.get("decode_key") or media.get("decodeKey") or "").strip()
     if not download_url or not decrypt_key:
-        raise ProviderError("视频号详情未返回成对的媒体地址和 decode_key")
+        diagnostic = _wechat_response_diagnostic(response)
+        raise ProviderError(
+            f"视频号详情未返回成对的媒体地址和 decode_key（{diagnostic}）"
+        )
     return MediaDescriptor(
         provider="tikhub",
         platform=Platform.WECHAT_CHANNELS,
