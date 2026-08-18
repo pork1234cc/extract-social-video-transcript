@@ -71,7 +71,7 @@ E:\8-口播文案提取SKILL\
 | `tools/wechat-decrypt/` | Node + Playwright + WASM 密钥流桥接 | 已实现 |
 | `spoken_transcript/media/audio_extractor.py` | FFmpeg 音频提取与 ffprobe | 已实现 |
 | `spoken_transcript/transcription/qwen.py` | Qwen ASR 与 180 秒分块 | 已实现，模拟响应已测试 |
-| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 57 通过，1 默认跳过 |
+| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 58 通过，1 默认跳过 |
 | `tests/integration/` | 三平台在线 API 与 ASR 验收 | 待用户授权付费执行 |
 | `docs/DESIGN.md` | 已确认设计、实现状态与外部验收项 | 已同步 |
 

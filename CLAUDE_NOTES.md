@@ -18,7 +18,7 @@
 - [x] DESIGN：三平台、TikHub、视频号解密和媒体处理方案已记录。
 - [x] SCAFFOLD：Python 3.12 虚拟环境、Skill 入口和目录骨架已创建。
 - [x] DEV：三平台解析、媒体处理、Qwen ASR、工作流和 CLI 已实现。
-- [x] DEBUG：57 个测试通过；1 个浏览器/WASM 向量测试默认跳过但已显式运行通过；真实视频号样本已通过 `ftyp` 和 ffprobe。
+- [x] DEBUG：58 个测试通过；1 个浏览器/WASM 向量测试默认跳过但已显式运行通过；真实视频号样本已通过 `ftyp` 和 ffprobe。
 - [ ] RELEASE：安装与发布待执行。
 
 ## 高频问题记录
