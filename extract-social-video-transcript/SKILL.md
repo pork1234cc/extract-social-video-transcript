@@ -1,6 +1,6 @@
 ---
 name: extract-social-video-transcript
-description: 从抖音、视频号和小红书视频笔记的分享文案或链接中提取口播逐字稿。用于识别平台、通过 TikHub 解析媒体、下载或解密视频号媒体、使用 FFmpeg 提取音频，并调用 Qwen ASR 输出纯文本或时间戳逐字稿。
+description: 从抖音、视频号和小红书视频笔记的分享文案或链接中提取口播逐字稿。用于识别平台、通过 TikHub 解析媒体、下载或解密视频号媒体、使用 FFmpeg 提取音频，并调用 Qwen ASR 输出适合本地归档的 Markdown、纯文本或时间戳逐字稿。
 ---
 
 # 三平台口播逐字稿提取
@@ -28,16 +28,17 @@ description: 从抖音、视频号和小红书视频笔记的分享文案或链�
 ## 运行入口
 
 ```powershell
-python scripts/extract_transcript.py --input "分享文案或链接" --output transcript.txt
+python scripts/extract_transcript.py --input "分享文案或链接" --format markdown --output transcript.md
 ```
 
-需要 SRT 时使用 `--format srt`；只有 Qwen 响应包含真实时间戳时才能生成。首次处理视频号前，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`。完整安装与环境变量见 `references/configuration.md`。
+保存到本地时优先使用 `--format markdown` 和 `.md` 扩展名；需要 SRT 时使用 `--format srt`。只有 Qwen 响应包含真实时间戳时才能生成 SRT 或 Markdown 分句章节。首次处理视频号前，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`。完整安装与环境变量见 `references/configuration.md`。
 
 实现或排错 TikHub 字段映射时读取 `references/tikhub-api.md`；配置环境、依赖和限制时读取 `references/configuration.md`。
 
 ## 输出要求
 
-- 默认输出 UTF-8 纯文本逐字稿。
+- 保存到本地时默认输出 UTF-8 Markdown，包含基础信息表和清洗逐字稿。
+- 只有用户明确要求纯文本时才使用 `--format text`。
 - 用户要求时间戳时，输出分段时间戳，不伪造 ASR 未返回的时间信息。
 - 不在输出或日志中暴露 API Token、媒体 Token、Cookie、临时媒体 URL 或 `decode_key`。
 

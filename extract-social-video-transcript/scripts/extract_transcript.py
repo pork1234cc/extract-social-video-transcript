@@ -60,9 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path, help="UTF-8 逐字稿输出路径")
     parser.add_argument(
         "--format",
-        choices=("text", "timestamps", "srt"),
+        choices=("text", "markdown", "timestamps", "srt"),
         default=os.environ.get("TRANSCRIPT_OUTPUT_FORMAT", "text").strip().lower() or "text",
-        help="输出格式，默认读取 TRANSCRIPT_OUTPUT_FORMAT 或使用 text",
+        help="输出格式，支持本地 Markdown，默认读取 TRANSCRIPT_OUTPUT_FORMAT 或使用 text",
     )
     return parser
 

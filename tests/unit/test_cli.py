@@ -74,6 +74,33 @@ def test_main_prints_transcript_when_output_is_omitted(capsys: object) -> None:
     assert "douyin" in captured.err
 
 
+def test_main_accepts_markdown_output(tmp_path: Path) -> None:
+    """CLI 应接受 markdown 格式并将 UTF-8 内容写入 .md 文件。"""
+
+    output_path = tmp_path / "逐字稿.md"
+    calls: list[str] = []
+
+    def fake_runner(_input_text: str, *, output_format: str) -> TranscriptJobResult:
+        calls.append(output_format)
+        return job_result("# 测试标题\n\n## 清洗逐字稿\n\n中文逐字稿\n")
+
+    exit_code = main(
+        [
+            "--input",
+            "https://v.douyin.com/test/",
+            "--format",
+            "markdown",
+            "--output",
+            str(output_path),
+        ],
+        workflow_runner=fake_runner,
+    )
+
+    assert exit_code == 0
+    assert calls == ["markdown"]
+    assert output_path.read_text(encoding="utf-8").startswith("# 测试标题")
+
+
 def test_main_reads_input_from_stdin(monkeypatch: object) -> None:
     """省略 --input 时允许 Skill 通过 stdin 传递完整分享文案。"""
 

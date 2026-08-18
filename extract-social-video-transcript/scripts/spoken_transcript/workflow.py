@@ -21,7 +21,7 @@ Downloader = Callable[[MediaDescriptor, Path], Path]
 Decryptor = Callable[[MediaDescriptor, Path, Path], Path]
 AudioExtractor = Callable[[Path, Path], Path]
 Transcriber = Callable[[Path], TranscriptionResult]
-Formatter = Callable[[TranscriptionResult, str], str]
+Formatter = Callable[..., str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +47,7 @@ def run_transcript_job(
     """执行解析、下载、按需解密、音频提取和 ASR 的单任务流水线。"""
 
     normalized_format = output_format.strip().lower()
-    if normalized_format not in {"text", "timestamps", "srt"}:
+    if normalized_format not in {"text", "markdown", "md", "timestamps", "srt"}:
         raise ValueError(f"不支持的逐字稿格式: {output_format}")
     platform, source_url = parse_input(input_text)
     active_provider = provider or TikHubProvider(TikHubConfig.from_env())
@@ -65,7 +65,14 @@ def run_transcript_job(
             )
         audio_path = audio_extractor(processable_path, task_dir / "audio.wav")
         transcription = transcriber(audio_path)
-        rendered_text = formatter(transcription, normalized_format)
+        if normalized_format in {"markdown", "md"}:
+            rendered_text = formatter(
+                transcription,
+                normalized_format,
+                media=media,
+            )
+        else:
+            rendered_text = formatter(transcription, normalized_format)
 
     return TranscriptJobResult(
         media=media,

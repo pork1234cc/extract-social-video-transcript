@@ -42,10 +42,10 @@ TIKHUB_MAX_RETRIES=3
 DASHSCOPE_ASR_REGION=cn-beijing
 DASHSCOPE_ASR_MODEL=qwen3-asr-flash
 DASHSCOPE_ASR_LANGUAGE=zh
-TRANSCRIPT_OUTPUT_FORMAT=text
+TRANSCRIPT_OUTPUT_FORMAT=markdown
 ```
 
-`TIKHUB_MAX_RETRIES` 当前表示包含首次请求在内的最大尝试次数，只允许 1～3。
+`TIKHUB_MAX_RETRIES` 当前表示包含首次请求在内的最大尝试次数，只允许 1～3。代码在未配置输出格式时仍回退为 `text`，本地归档推荐在 `.env` 中设置为 `markdown`。
 
 ## 可选工具路径
 
@@ -57,15 +57,15 @@ FFPROBE_PATH=
 WECHAT_DECRYPT_NODE_PATH=
 ```
 
-媒体下载硬限制当前为 500 MiB。Qwen 内联原始音频阈值为 7,500,000 字节，超过后使用 FFmpeg 按 180 秒分块。默认输出 `text`；`timestamps` 和 `srt` 只接受 ASR 返回的真实时间戳。
+媒体下载硬限制当前为 500 MiB。Qwen 内联原始音频阈值为 7,500,000 字节，超过后使用 FFmpeg 按 180 秒分块。本地推荐输出 `markdown`；Markdown 只有在 ASR 返回真实分段时才包含“分句逐字稿”，`timestamps` 和 `srt` 同样只接受真实时间戳。
 
 ## 运行
 
 ```powershell
 .\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py `
   --input "分享文案或链接" `
-  --format text `
-  --output .\output\transcript.txt
+  --format markdown `
+  --output .\output\transcript.md
 ```
 
 也可以省略 `--input`，从 stdin 传入完整分享文案。省略 `--output` 时，逐字稿写到 stdout，非敏感元数据写到 stderr。

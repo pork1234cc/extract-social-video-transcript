@@ -170,3 +170,31 @@ def test_run_transcript_job_rejects_format_before_provider_call() -> None:
         )
 
     assert provider.calls == []
+
+
+def test_run_transcript_job_renders_markdown_with_media_metadata() -> None:
+    """Markdown 工作流应把解析后的媒体元数据交给格式化器。"""
+
+    media = descriptor()
+
+    def fake_downloader(_descriptor: MediaDescriptor, output_path: Path) -> Path:
+        output_path.write_bytes(b"video")
+        return output_path
+
+    def fake_audio_extractor(_video_path: Path, audio_path: Path) -> Path:
+        audio_path.write_bytes(b"audio")
+        return audio_path
+
+    result = run_transcript_job(
+        "https://v.douyin.com/test/",
+        output_format="markdown",
+        provider=FakeProvider(media),
+        downloader=fake_downloader,
+        audio_extractor=fake_audio_extractor,
+        transcriber=lambda _audio_path: transcription("Markdown 逐字稿"),
+    )
+
+    assert result.rendered_text.startswith("# 测试标题\n\n## 基础信息")
+    assert "| 原始链接 | https://v.douyin.com/test/ |" in result.rendered_text
+    assert "| 平台 | douyin |" in result.rendered_text
+    assert "## 清洗逐字稿\n\nMarkdown 逐字稿" in result.rendered_text

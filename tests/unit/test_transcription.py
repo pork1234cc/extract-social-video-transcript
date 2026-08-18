@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import pytest
 from spoken_transcript.errors import TranscriptionError
-from spoken_transcript.models import TranscriptionResult, TranscriptSegment
+from spoken_transcript.models import (
+    MediaDescriptor,
+    Platform,
+    TranscriptionResult,
+    TranscriptSegment,
+)
 from spoken_transcript.transcription.formatter import format_transcript
 from spoken_transcript.transcription.qwen import QwenConfig, transcribe_audio
 
@@ -176,3 +182,79 @@ def test_format_transcript_rejects_timestamp_output_without_segments() -> None:
 
     with pytest.raises(ValueError, match="真实时间戳"):
         format_transcript(result, "srt")
+
+
+def test_format_transcript_supports_markdown_metadata_without_fake_timestamps() -> None:
+    """Markdown 应包含稳定元数据，且没有真实分段时省略时间戳章节。"""
+
+    media = MediaDescriptor(
+        provider="tikhub",
+        platform=Platform.DOUYIN,
+        source_url="https://v.douyin.com/example/",
+        platform_id="123456789",
+        download_url="https://cdn.example/video.mp4",
+        title="测试|标题\n第二行",
+        author="作者|甲",
+        duration_seconds=65.2,
+    )
+    result = TranscriptionResult(
+        provider="dashscope_qwen_asr",
+        model="qwen3-asr-flash",
+        language="zh",
+        text="第一段。\n\n第二段。",
+    )
+    collected_at = datetime(
+        2026,
+        8,
+        18,
+        15,
+        30,
+        45,
+        tzinfo=timezone(timedelta(hours=8)),
+    )
+
+    rendered = format_transcript(
+        result,
+        "markdown",
+        media=media,
+        collected_at=collected_at,
+    )
+
+    assert rendered.startswith("# 测试|标题 第二行\n\n## 基础信息\n")
+    assert "| 采集时间 | 2026-08-18 15:30:45 |" in rendered
+    assert "| 原始链接 | https://v.douyin.com/example/ |" in rendered
+    assert "| 平台 | douyin |" in rendered
+    assert "| 作品 ID | 123456789 |" in rendered
+    assert "| 作者 | 作者\\|甲 |" in rendered
+    assert "| 标题/描述 | 测试\\|标题 第二行 |" in rendered
+    assert "| 时长 | 01:05 |" in rendered
+    assert "## 清洗逐字稿\n\n第一段。\n\n第二段。" in rendered
+    assert "## 分句逐字稿" not in rendered
+
+
+def test_format_transcript_markdown_includes_only_real_segments() -> None:
+    """Markdown 只应使用 ASR 返回的真实分段生成时间戳列表。"""
+
+    media = MediaDescriptor(
+        provider="tikhub",
+        platform=Platform.WECHAT_CHANNELS,
+        source_url="https://weixin.qq.com/sph/example",
+        platform_id="wx-id",
+        download_url="https://cdn.example/video.mp4",
+        title="视频号标题",
+    )
+    result = TranscriptionResult(
+        provider="dashscope_qwen_asr",
+        model="qwen3-asr-flash",
+        language="zh",
+        text="第一句。第二句。",
+        segments=(
+            TranscriptSegment(1, 0.0, 1.0, "第一句。"),
+            TranscriptSegment(2, 1.0, 3.0, "第二句。"),
+        ),
+    )
+
+    rendered = format_transcript(result, "md", media=media)
+
+    assert "## 分句逐字稿\n\n- [00:00-00:01] 第一句。" in rendered
+    assert "- [00:01-00:03] 第二句。" in rendered
