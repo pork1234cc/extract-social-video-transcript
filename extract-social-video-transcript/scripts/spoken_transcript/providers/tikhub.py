@@ -398,17 +398,51 @@ def _video_containers(note: Mapping[str, Any]) -> list[Any]:
     return containers
 
 
+def _preferred_xiaohongshu_stream(note: Mapping[str, Any]) -> dict[str, Any]:
+    """按兼容性和默认标记选择小红书 App V2 视频流。"""
+
+    video_info = _mapping(note.get("video_info_v2") or note.get("videoInfoV2"))
+    media = _mapping(video_info.get("media"))
+    streams = _mapping(media.get("stream"))
+    for codec in ("h264", "h265"):
+        value = streams.get(codec)
+        if not isinstance(value, list):
+            continue
+        candidates = [item for item in value if isinstance(item, dict) and _extract_url(item)]
+        default_stream = next((item for item in candidates if item.get("default_stream")), None)
+        if default_stream is not None:
+            return default_stream
+        if candidates:
+            return candidates[0]
+    return {}
+
+
 def _normalize_xiaohongshu(response: dict[str, Any], source_url: str) -> MediaDescriptor:
     """将小红书 App V2 视频笔记响应转换为统一媒体描述。"""
 
     root = _mapping(response.get("data"))
-    note = _first_mapping(root, ("note_id", "noteId"))
+    note = _first_mapping(root, ("note_id", "noteId", "video_info_v2", "videoInfoV2"))
     note = note or _first_mapping(root, ("video", "video_info", "videoInfo")) or root
-    video_url = next((url for item in _video_containers(note) if (url := _extract_url(item))), "")
+    stream = _preferred_xiaohongshu_stream(note)
+    video_url = _extract_url(stream)
+    video_url = video_url or next(
+        (url for item in _video_containers(note) if (url := _extract_url(item))),
+        "",
+    )
     if not video_url:
         raise UnsupportedContentError("当前仅支持小红书视频笔记")
     author = _mapping(note.get("user") or note.get("author"))
-    video = _first_mapping(_video_containers(note), ("duration", "master_url", "video_url"))
+    video_info = _mapping(note.get("video_info_v2") or note.get("videoInfoV2"))
+    media_video = _mapping(_mapping(video_info.get("media")).get("video"))
+    video = stream or _first_mapping(
+        _video_containers(note),
+        ("duration", "master_url", "video_url"),
+    )
+    duration = video.get("duration")
+    if duration is None or duration == "":
+        duration = video.get("video_duration")
+    if duration is None or duration == "":
+        duration = media_video.get("duration")
     return MediaDescriptor(
         provider="tikhub",
         platform=Platform.XIAOHONGSHU,
@@ -417,7 +451,7 @@ def _normalize_xiaohongshu(response: dict[str, Any], source_url: str) -> MediaDe
         download_url=_https_url(video_url),
         title=str(note.get("title") or note.get("desc") or note.get("content") or "").strip(),
         author=str(author.get("nickname") or author.get("name") or "").strip(),
-        duration_seconds=_duration_seconds(video.get("duration")),
+        duration_seconds=_duration_seconds(duration),
         download_headers={"Referer": "https://www.xiaohongshu.com/"},
         request_id=str(response.get("request_id") or ""),
         raw_response=response,

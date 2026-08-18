@@ -204,6 +204,64 @@ def test_resolve_xiaohongshu_video_note() -> None:
     assert descriptor.download_url == "https://sns-video.example/xhs.mp4"
 
 
+def test_resolve_xiaohongshu_app_v2_stream_response() -> None:
+    """小红书 App V2 列表响应应优先读取默认 H.264 播放流。"""
+
+    requester = FakeRequester(
+        [
+            {
+                "code": 200,
+                "request_id": "xhs-app-v2-request",
+                "data": {
+                    "code": 0,
+                    "data": [
+                        {
+                            "id": "6a809282000000003302d961",
+                            "title": "小红书 App V2 标题",
+                            "user": {"nickname": "小红书 App V2 作者"},
+                            "video_info_v2": {
+                                "media": {
+                                    "video": {"duration": 207000},
+                                    "stream": {
+                                        "h265": [
+                                            {
+                                                "default_stream": True,
+                                                "master_url": "https://sns-video.example/h265.mp4",
+                                            }
+                                        ],
+                                        "h264": [
+                                            {
+                                                "default_stream": False,
+                                                "master_url": "https://sns-video.example/h264-low.mp4",
+                                            },
+                                            {
+                                                "default_stream": True,
+                                                "master_url": "https://sns-video.example/h264-default.mp4",
+                                            },
+                                        ],
+                                    },
+                                }
+                            },
+                        }
+                    ],
+                },
+            }
+        ]
+    )
+
+    descriptor = make_provider(requester).resolve(
+        Platform.XIAOHONGSHU,
+        "https://www.xiaohongshu.com/explore/6a809282000000003302d961",
+    )
+
+    assert len(requester.calls) == 1
+    assert descriptor.platform_id == "6a809282000000003302d961"
+    assert descriptor.download_url == "https://sns-video.example/h264-default.mp4"
+    assert descriptor.title == "小红书 App V2 标题"
+    assert descriptor.author == "小红书 App V2 作者"
+    assert descriptor.duration_seconds == 207
+
+
 def test_xiaohongshu_without_video_url_is_unsupported() -> None:
     """图文笔记不得继续调用其他付费接口。"""
 

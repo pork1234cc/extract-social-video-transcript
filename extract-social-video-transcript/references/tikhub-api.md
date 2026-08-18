@@ -60,6 +60,21 @@ GET /api/v1/xiaohongshu/app_v2/get_video_note_detail?share_text=...
 
 支持 `xiaohongshu.com`、`xhslink.com` 和 `xhslink.cn`。本 Skill 只处理视频笔记，不先调用图文详情接口做付费类型探测。没有视频播放地址时返回不支持，不继续调用其他付费详情接口。
 
+App V2 当前已知的视频笔记结构：
+
+```text
+data.data[].id
+data.data[].title
+data.data[].user.nickname
+data.data[].video_info_v2.media.video.duration
+data.data[].video_info_v2.media.stream.h264[].default_stream
+data.data[].video_info_v2.media.stream.h264[].master_url
+data.data[].video_info_v2.media.stream.h265[].default_stream
+data.data[].video_info_v2.media.stream.h265[].master_url
+```
+
+播放流按“默认 H.264、首个 H.264、默认 H.265、首个 H.265”的顺序选择；同时保留旧版 `video.master_url` 等结构的兼容解析。`data.data` 可能是列表，不能只按嵌套对象读取。
+
 ## 错误与重试
 
 - 可重试：连接超时、读取超时、429、5xx、明确的临时上游错误。
