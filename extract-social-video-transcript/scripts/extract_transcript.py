@@ -3,7 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from spoken_transcript.errors import TranscriptError
+from spoken_transcript.workflow import TranscriptJobResult, run_transcript_job
+
+WorkflowRunner = Callable[..., TranscriptJobResult]
 
 
 def _configure_console_encoding() -> None:
@@ -16,22 +24,118 @@ def _configure_console_encoding() -> None:
         pass
 
 
+def _load_local_environment() -> None:
+    """从当前目录或 Skill 根目录读取首个 `.env`，且不覆盖进程变量。"""
+
+    candidates = [
+        Path.cwd() / ".env",
+        Path(__file__).resolve().parents[1] / ".env",
+    ]
+    visited: set[Path] = set()
+    for candidate in candidates:
+        resolved = candidate.resolve()
+        if resolved in visited:
+            continue
+        visited.add(resolved)
+        if not resolved.is_file():
+            continue
+        for line in resolved.read_text(encoding="utf-8-sig").splitlines():
+            normalized = line.strip()
+            if normalized.startswith("export "):
+                normalized = normalized[7:].strip()
+            if not normalized or normalized.startswith("#") or "=" not in normalized:
+                continue
+            key, value = normalized.split("=", 1)
+            key = key.strip()
+            if key and key not in os.environ:
+                os.environ[key] = value.strip().strip('"').strip("'")
+        return
+
+
 def build_parser() -> argparse.ArgumentParser:
     """创建命令行参数解析器。"""
 
     parser = argparse.ArgumentParser(description="提取抖音、视频号或小红书视频逐字稿")
-    parser.add_argument("--input", required=False, help="分享文案或视频链接")
-    parser.add_argument("--output", help="逐字稿输出路径")
+    parser.add_argument("--input", help="分享文案或视频链接；省略时从 stdin 读取")
+    parser.add_argument("--output", type=Path, help="UTF-8 逐字稿输出路径")
+    parser.add_argument(
+        "--format",
+        choices=("text", "timestamps", "srt"),
+        default=os.environ.get("TRANSCRIPT_OUTPUT_FORMAT", "text").strip().lower() or "text",
+        help="输出格式，默认读取 TRANSCRIPT_OUTPUT_FORMAT 或使用 text",
+    )
     return parser
 
 
-def main() -> int:
-    """运行尚未实现的命令行骨架。"""
+def _input_text(args: argparse.Namespace, parser: argparse.ArgumentParser) -> str:
+    """优先使用参数，否则从非交互 stdin 读取。"""
+
+    if args.input is not None:
+        return str(args.input)
+    if not sys.stdin.isatty():
+        return sys.stdin.read()
+    parser.error("必须提供 --input，或通过 stdin 传入分享文案")
+    raise AssertionError("argparse.error 应终止执行")
+
+
+def _write_output(path: Path, text: str) -> None:
+    """以 UTF-8 临时文件原子替换目标逐字稿。"""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial_path = path.with_name(f"{path.name}.part")
+    try:
+        partial_path.write_text(text, encoding="utf-8")
+        partial_path.replace(path)
+    except OSError:
+        try:
+            partial_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def _print_metadata(result: TranscriptJobResult) -> None:
+    """只向 stderr 输出不含 URL、Token 或密钥的任务摘要。"""
+
+    fields = [
+        f"平台: {result.media.platform.value}",
+        f"作品 ID: {result.media.platform_id}",
+    ]
+    if result.media.title:
+        fields.append(f"标题: {result.media.title}")
+    if result.media.author:
+        fields.append(f"作者: {result.media.author}")
+    print(" | ".join(fields), file=sys.stderr)
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    workflow_runner: WorkflowRunner = run_transcript_job,
+) -> int:
+    """运行三平台逐字稿提取命令。"""
 
     _configure_console_encoding()
+    _load_local_environment()
     parser = build_parser()
-    parser.parse_args()
-    print("项目骨架已创建，媒体解析与语音识别功能尚未实现。")
+    args = parser.parse_args(argv)
+    try:
+        result = workflow_runner(
+            _input_text(args, parser),
+            output_format=args.format,
+        )
+        _print_metadata(result)
+        if args.output is None:
+            print(result.rendered_text)
+        else:
+            _write_output(args.output, result.rendered_text)
+            print(f"逐字稿已保存: {args.output}", file=sys.stderr)
+    except (TranscriptError, ValueError, OSError) as error:
+        print(f"错误: {error}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("错误: 用户已取消任务", file=sys.stderr)
+        return 130
     return 0
 
 
