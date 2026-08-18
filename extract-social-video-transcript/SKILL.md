@@ -1,0 +1,47 @@
+---
+name: extract-social-video-transcript
+description: 从抖音、视频号和小红书视频笔记的分享文案或链接中提取口播逐字稿。用于识别平台、通过 TikHub 解析媒体、下载或解密视频号媒体、使用 FFmpeg 提取音频，并调用 Qwen ASR 输出纯文本或时间戳逐字稿。
+---
+
+# 三平台口播逐字稿提取
+
+将抖音、视频号或小红书视频笔记转换为逐字稿。默认使用 TikHub 解析媒体，使用本地临时目录处理媒体，并在任务结束后清理。
+
+## 执行流程
+
+1. 从用户输入中提取分享链接并识别平台。
+2. 检查 `TIKHUB_API_KEY`、`DASHSCOPE_API_KEY` 和 FFmpeg。
+3. 调用 `scripts/extract_transcript.py` 执行解析、媒体处理和识别。
+4. 返回逐字稿、平台、作品 ID、标题和作者等非敏感信息。
+5. 无论成功或失败，清理临时视频、音频、Token 和解密密钥。
+
+## 平台规则
+
+- 抖音：优先调用 TikHub App V3 分享链接接口，不默认请求高画质地址。
+- 视频号：确保媒体 URL、URL Token 和 `decode_key` 来自同一次响应；本地解密通过验证后再提取音频。
+- 小红书：只处理视频笔记；图文笔记应明确返回不支持，不继续调用额外付费接口。
+
+## 视频号解密
+
+使用 `isaac64-xor-first-128k` 方案：以 `decode_key` 生成并反转 131072 字节 ISAAC64 密钥流，与媒体前 128 KiB 逐字节 XOR，其余字节原样复制。解密后同时检查 `ftyp` 和 `ffprobe`；验证失败时停止处理。
+
+## 运行入口
+
+```powershell
+python scripts/extract_transcript.py --input "分享文案或链接" --output transcript.txt
+```
+
+实现或排错 TikHub 字段映射时读取 `references/tikhub-api.md`；配置环境、依赖和限制时读取 `references/configuration.md`。
+
+## 输出要求
+
+- 默认输出 UTF-8 纯文本逐字稿。
+- 用户要求时间戳时，输出分段时间戳，不伪造 ASR 未返回的时间信息。
+- 不在输出或日志中暴露 API Token、媒体 Token、Cookie、临时媒体 URL 或 `decode_key`。
+
+## 失败处理
+
+- 区分输入错误、内容不可用、供应商错误、下载错误、解密错误、音频提取错误和 ASR 错误。
+- 仅对超时、429、5xx 和明确的临时上游错误有限重试。
+- 不对私密、删除、图文笔记、参数错误等永久失败重复调用付费接口。
+- 脚本或依赖尚不可用时明确报告缺失项，不静默降级或伪造逐字稿。

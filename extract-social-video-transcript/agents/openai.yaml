@@ -1,0 +1,4 @@
+interface:
+  display_name: "三平台口播逐字稿提取"
+  short_description: "解析抖音、视频号和小红书视频链接，自动生成结构化口播逐字稿"
+  default_prompt: "使用 $extract-social-video-transcript 提取这个分享链接中的口播逐字稿。"
