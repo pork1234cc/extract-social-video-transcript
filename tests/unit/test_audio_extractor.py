@@ -150,3 +150,15 @@ def test_resolve_tool_reports_invalid_configured_path(tmp_path: Path) -> None:
             environ={"FFMPEG_PATH": str(tmp_path / "missing.exe")},
             finder=lambda _name: "C:/tools/ffmpeg.exe",
         )
+
+
+def test_resolve_tool_accepts_configured_command_name() -> None:
+    """兼容旧模板中的 FFMPEG_PATH=ffmpeg，并通过 PATH 找到实际文件。"""
+
+    result = resolve_tool(
+        "ffmpeg",
+        environ={"FFMPEG_PATH": "ffmpeg"},
+        finder=lambda name: "D:/ffmpeg/bin/ffmpeg.exe" if name == "ffmpeg" else None,
+    )
+
+    assert result == "D:/ffmpeg/bin/ffmpeg.exe"

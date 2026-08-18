@@ -30,6 +30,10 @@ def resolve_tool(
     if configured:
         if Path(configured).is_file():
             return configured
+        if Path(configured).name == configured:
+            configured_command = finder(configured)
+            if configured_command:
+                return configured_command
         raise AudioExtractError(f"{env_name} 指向的可执行文件不存在: {configured}")
     found = finder(name)
     if found:
