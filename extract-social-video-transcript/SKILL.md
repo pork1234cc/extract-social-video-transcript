@@ -10,7 +10,7 @@ description: 从抖音、视频号和小红书视频笔记的分享文案或链�
 ## 执行流程
 
 1. 从用户输入中提取分享链接并识别平台。
-2. 检查 `TIKHUB_API_KEY`、`DASHSCOPE_API_KEY` 和 FFmpeg。
+2. 检查 TikHub、Qwen Workspace、FFmpeg、Node.js 和视频号 Playwright 运行时。
 3. 调用 `scripts/extract_transcript.py` 执行解析、媒体处理和识别。
 4. 返回逐字稿、平台、作品 ID、标题和作者等非敏感信息。
 5. 无论成功或失败，清理临时视频、音频、Token 和解密密钥。
@@ -23,13 +23,15 @@ description: 从抖音、视频号和小红书视频笔记的分享文案或链�
 
 ## 视频号解密
 
-使用 `isaac64-xor-first-128k` 方案：以 `decode_key` 生成并反转 131072 字节 ISAAC64 密钥流，与媒体前 128 KiB 逐字节 XOR，其余字节原样复制。解密后同时检查 `ftyp` 和 `ffprobe`；验证失败时停止处理。
+使用 `isaac64-xor-first-128k` 方案：Python 通过 stdin 将字符串 `decode_key` 传给本地 Node 桥接，Playwright 在禁止外网的本地页面中加载随 Skill 分发的 WASM，生成并反转 131072 字节 ISAAC64 密钥流。媒体前 128 KiB 在 Python 中逐字节 XOR，其余字节原样复制；媒体本体不进入浏览器。解密后同时检查 `ftyp` 和 `ffprobe`，验证失败时停止处理。
 
 ## 运行入口
 
 ```powershell
 python scripts/extract_transcript.py --input "分享文案或链接" --output transcript.txt
 ```
+
+需要 SRT 时使用 `--format srt`；只有 Qwen 响应包含真实时间戳时才能生成。首次处理视频号前，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`。完整安装与环境变量见 `references/configuration.md`。
 
 实现或排错 TikHub 字段映射时读取 `references/tikhub-api.md`；配置环境、依赖和限制时读取 `references/configuration.md`。
 
@@ -45,3 +47,4 @@ python scripts/extract_transcript.py --input "分享文案或链接" --output tr
 - 仅对超时、429、5xx 和明确的临时上游错误有限重试。
 - 不对私密、删除、图文笔记、参数错误等永久失败重复调用付费接口。
 - 脚本或依赖尚不可用时明确报告缺失项，不静默降级或伪造逐字稿。
+- 在线端到端运行会调用 TikHub 和 Qwen 并可能产生费用；测试默认全部使用模拟响应。
