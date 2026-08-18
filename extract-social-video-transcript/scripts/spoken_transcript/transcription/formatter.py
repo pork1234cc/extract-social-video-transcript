@@ -57,7 +57,7 @@ def _format_markdown(
     *,
     collected_at: datetime | None,
 ) -> str:
-    """生成包含稳定媒体元数据和无时间戳分句的 Markdown。"""
+    """生成包含稳定媒体元数据和清洗逐字稿的 Markdown。"""
 
     title = _single_line(media.title) or f"{media.platform.value} 逐字稿"
     captured_at = collected_at or datetime.now().astimezone()
@@ -80,44 +80,7 @@ def _format_markdown(
         "## 基础信息\n\n" + "\n".join(table),
         "## 清洗逐字稿\n\n" + result.text.strip(),
     ]
-    lines = [f"- {text}" for text in _markdown_sentence_texts(result)]
-    if lines:
-        sections.append("## 分句逐字稿\n\n" + "\n".join(lines))
     return "\n\n".join(sections) + "\n"
-
-
-def _markdown_sentence_texts(result: TranscriptionResult) -> list[str]:
-    """优先使用真实 ASR 分段，否则仅按文本边界切句。"""
-
-    if result.segments:
-        segment_texts = [
-            normalized
-            for segment in result.segments
-            if (normalized := _single_line(segment.text))
-        ]
-        if segment_texts:
-            return segment_texts
-    return _split_sentences(result.text)
-
-
-def _split_sentences(text: str, *, max_chars: int = 48) -> list[str]:
-    """按中文标点或最大字符数切句，不推算任何时间信息。"""
-
-    normalized = _single_line(text)
-    if not normalized:
-        return []
-
-    sentence_endings = frozenset("。！？!?；;，,")
-    sentences: list[str] = []
-    buffer: list[str] = []
-    for character in normalized:
-        buffer.append(character)
-        if character in sentence_endings or len(buffer) >= max_chars:
-            sentences.append("".join(buffer).strip())
-            buffer.clear()
-    if buffer:
-        sentences.append("".join(buffer).strip())
-    return [sentence for sentence in sentences if sentence]
 
 
 def _escape_table(value: object) -> str:

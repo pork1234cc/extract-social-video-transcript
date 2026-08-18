@@ -20,8 +20,11 @@
 - Qwen ASR 使用 `qwen3-asr-flash` OpenAI 兼容模式，超过内联限制时按 180 秒切分 WAV。
 - 单次媒体下载默认最多 500 MiB；ASR 分块规避单次 5 分钟/10 MB 限制。
 - 本地归档支持包含基础信息表的 Markdown；CLI 保留纯文本默认值以兼容已有调用。
-- Markdown 始终附加无时间戳的分句逐字稿：优先沿用 ASR 分段文本边界，否则按标点和长度切分；timestamps/SRT 仍只接受真实时间戳。
+- Markdown 只输出基础信息和清洗逐字稿，不附加分句逐字稿；timestamps/SRT 仍只接受真实时间戳。
+- CLI 接收输出目录时，使用清洗逐字稿前 8 个字母、数字或汉字加采集时间自动命名，例如 `从今天开始我将用_20260818_164354.md`；显式文件路径保持不变。
 - 首版不保留失败媒体，也不启用 GetOneAPI 备用 Provider。
+- 仓库分发保留一份 `extract-social-video-transcript/` 核心 Skill；Codex 和 Claude Code 分别通过 `.agents/skills/`、`.claude/skills/` 中的薄入口自动发现，不复制业务实现。
+- 根目录 `scripts/bootstrap.py` 统一检查系统依赖、创建虚拟环境、安装视频号 Node/Chromium 依赖并安全创建 `.env`；初始化和环境检查不得调用付费业务 API。
 
 ## 2. 功能边界
 
@@ -353,7 +356,10 @@ CleanupError              # 临时文件清理失败
 8. 日志中不出现完整 TikHub Token、媒体 Token、Cookie 或解密密钥。
 9. 空输入、无效链接、私密/删除内容、超大文件、下载中断和 ASR 失败均有测试覆盖。
 10. 视频号解密测试至少覆盖：正常文件、小于 128 KiB 文件、错误密钥、URL 与密钥不匹配、截断文件和已知测试向量。
-11. Markdown 输出包含采集时间、原始链接、平台、作品 ID、作者、标题/描述、时长、清洗逐字稿和无时间戳分句逐字稿；无真实 ASR 分段时按标点和长度切分，不推算时间。
+11. Markdown 输出包含采集时间、原始链接、平台、作品 ID、作者、标题/描述、时长和清洗逐字稿，不包含分句逐字稿。
+12. `--output` 指向目录时，Markdown 文件名符合 `文案前8个有效文字_YYYYMMDD_HHMMSS.md`，空格、换行和标点不计入前 8 个文字。
+13. 用户克隆仓库并从根目录启动 Codex 或 Claude Code 时，对应 Agent 能发现同名项目 Skill，并读取同一份核心工作流。
+14. 初始化脚本不得覆盖已有 `.env`；`--check` 只检查本地依赖和配置，不显示密钥、不访问 TikHub 或 Qwen。
 
 后续流式模式还应满足：
 
@@ -385,7 +391,11 @@ CleanupError              # 临时文件清理失败
 - 视频号 Node + Playwright + WASM 密钥流、前 128 KiB XOR、`ftyp`/ffprobe 双重验证。
 - 使用本地真实视频号加密样本完成 14,088,528 字节解密验证；样本和密钥未提交。
 - CLI 编排和成功/失败临时目录清理；单元回归不调用付费 API。
-- 本地 Markdown 归档格式，包含稳定媒体元数据、清洗逐字稿和无时间戳分句；显式 timestamps/SRT 输出仍只使用真实时间戳。
+- 本地 Markdown 归档格式只包含稳定媒体元数据和清洗逐字稿；显式 timestamps/SRT 输出仍只使用真实时间戳。
+- 输出目录模式自动使用逐字稿前 8 个有效文字和采集时间命名；显式文件路径及 stdout 行为保持兼容。
+- 已提供 Codex、Claude Code 仓库级 Skill 发现入口，两端引用同一份核心 Skill。
+- 已提供跨平台初始化与无网络配置检查脚本，并覆盖 `.env` 防覆盖、API 配置和本地安装流程测试。
+- 已提供根 README，覆盖克隆、初始化、API 配置、两种 Agent、CLI、故障排查和安全边界。
 
 待外部验收：
 

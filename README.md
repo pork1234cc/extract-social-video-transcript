@@ -1,0 +1,190 @@
+# 三平台口播逐字稿提取 Skill
+
+从抖音、视频号和小红书视频笔记的分享文案或链接中提取口播逐字稿。项目使用 TikHub 解析媒体、FFmpeg 提取音频、Qwen ASR 识别语音，并在本地完成视频号媒体解密。
+
+同一仓库可直接用于 Codex 或 Claude Code。用户只需选择自己使用的 Agent，不需要同时安装两套环境；也可以完全绕过 Agent，通过 CLI 运行。
+
+## 支持范围
+
+| 平台 | 状态 | 说明 |
+| --- | --- | --- |
+| 抖音 | 支持 | 接收分享文案、长链接或短链接 |
+| 视频号 | 支持 | 本地 Node.js、Playwright 和 WASM 解密，不向第三方解密站点发送密钥 |
+| 小红书 | 支持视频笔记 | 不支持图文笔记 OCR |
+
+输出支持 Markdown、纯文本、真实时间戳和 SRT。默认本地归档使用 Markdown，只包含基础信息和清洗逐字稿。
+
+## 使用前准备
+
+请先安装并加入 `PATH`：
+
+- Git
+- Python 3.12
+- Node.js 20 或更高版本
+- FFmpeg 和 ffprobe
+- Codex 或 Claude Code，二选一即可；仅使用 CLI 时都不需要
+
+还需要准备：
+
+- TikHub API Key
+- 阿里云百炼 DashScope API Key
+- Qwen ASR Workspace ID，或者完整的 Qwen ASR 兼容接口地址
+
+TikHub 和 Qwen 均可能产生调用费用。初始化、环境检查和自动测试不会调用这两个业务 API。
+
+## 克隆与初始化
+
+### Windows PowerShell
+
+```powershell
+git clone <repository-url>
+Set-Location <repository-directory>
+py -3.12 .\scripts\bootstrap.py
+```
+
+### macOS 或 Linux
+
+```bash
+git clone <repository-url>
+cd <repository-directory>
+python3.12 scripts/bootstrap.py
+```
+
+初始化脚本会：
+
+1. 检查 Python、Node.js、FFmpeg 和 ffprobe。
+2. 创建项目根目录 `.venv`。
+3. 在视频号工具目录执行锁定版本的 `npm ci`。
+4. 安装 Playwright Chromium。
+5. 从 `.env.example` 创建 `.env`；如果 `.env` 已存在则绝不覆盖。
+
+初始化会下载 Node.js 依赖和 Chromium，需要网络连接。脚本不会自动安装系统级的 Python、Node.js 或 FFmpeg，缺少时会明确提示。
+
+## 配置 API
+
+打开项目根目录的 `.env`，至少填写：
+
+```env
+TIKHUB_API_KEY=你的_TikHub_Key
+DASHSCOPE_API_KEY=你的_DashScope_Key
+DASHSCOPE_ASR_WORKSPACE_ID=你的_Workspace_ID
+```
+
+如果已经有完整的 Qwen ASR OpenAI 兼容接口地址，可以不填 Workspace ID，改为：
+
+```env
+DASHSCOPE_ASR_BASE_URL=https://你的兼容接口地址/v1
+```
+
+配置完成后执行无网络检查：
+
+```powershell
+py -3.12 .\scripts\bootstrap.py --check
+```
+
+检查过程只验证本地依赖和配置项是否存在，不会显示密钥，也不会请求 TikHub 或 Qwen。
+
+## 使用 Codex
+
+从仓库根目录启动 Codex。Codex 会从 `.agents/skills/` 自动发现项目 Skill：
+
+```powershell
+codex
+```
+
+可以直接描述任务：
+
+```text
+提取这个视频的口播逐字稿：https://v.douyin.com/...
+```
+
+也可以显式调用：
+
+```text
+$extract-social-video-transcript 提取这个分享链接并保存为 Markdown：https://...
+```
+
+## 使用 Claude Code
+
+从仓库根目录启动 Claude Code。Claude Code 会从 `.claude/skills/` 自动发现项目 Skill：
+
+```powershell
+claude
+```
+
+可以直接描述任务，或显式调用：
+
+```text
+/extract-social-video-transcript 提取这个分享链接并保存为 Markdown：https://...
+```
+
+如果 Skill 是在 Agent 已启动后首次加入仓库，重新启动一次 Agent 即可刷新发现结果。
+
+## 直接使用 CLI
+
+### Windows PowerShell
+
+```powershell
+.\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py `
+  --input "分享文案或链接" `
+  --format markdown `
+  --output .\output
+```
+
+### macOS 或 Linux
+
+```bash
+./.venv/bin/python extract-social-video-transcript/scripts/extract_transcript.py \
+  --input "分享文案或链接" \
+  --format markdown \
+  --output ./output
+```
+
+`--output` 指向目录时，文件名采用 `逐字稿前8个有效文字_YYYYMMDD_HHMMSS.md`。省略 `--output` 时，逐字稿写到标准输出。
+
+可用格式：
+
+- `markdown`：推荐的本地归档格式。
+- `text`：仅输出清洗后的纯文本。
+- `timestamps`：仅在 Qwen 返回真实时间戳时可用。
+- `srt`：仅在 Qwen 返回真实时间戳时可用。
+
+## 开发与验证
+
+需要运行测试时，在初始化命令后添加 `--dev`：
+
+```powershell
+py -3.12 .\scripts\bootstrap.py --dev
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pytest --basetemp .\pytest-tmp-local
+```
+
+默认测试使用模拟响应，不产生 TikHub 或 Qwen 费用。在线集成测试必须由使用者明确配置并主动执行。
+
+## 常见问题
+
+### 提示未找到 FFmpeg 或 ffprobe
+
+安装 FFmpeg，并确保初始化时 `PATH` 中能找到 `ffmpeg` 和 `ffprobe`。初始化完成后，如果运行任务时希望固定使用特定可执行文件，可以在 `.env` 中分别填写 `FFMPEG_PATH` 和 `FFPROBE_PATH` 的绝对路径。
+
+### 视频号提示缺少 Node 依赖或 Chromium
+
+重新执行初始化脚本。不要手工提交 `node_modules/`；依赖会根据 `package-lock.json` 重建。
+
+### Qwen 提示缺少 Workspace ID 或基础地址
+
+必须配置 `DASHSCOPE_ASR_WORKSPACE_ID` 或 `DASHSCOPE_ASR_BASE_URL` 其中之一。基础地址必须使用 HTTPS。
+
+### Agent 没有发现 Skill
+
+确认从 Git 仓库根目录或其子目录启动 Agent，然后重新启动会话。Codex 入口位于 `.agents/skills/`，Claude Code 入口位于 `.claude/skills/`。
+
+## 安全说明
+
+- 不要把真实密钥写入 `.env.example`、README、Issue 或日志。
+- `.env`、临时媒体、输出目录、浏览器依赖和本地虚拟环境均已排除在 Git 提交之外。
+- 视频号 `decode_key` 仅通过本地进程 stdin 传递，不写入命令行参数或逐字稿。
+- 下载只允许 HTTPS 公网地址，并限制媒体大小和重定向目标。
+- 成功或失败后都会清理任务临时媒体。
+
+更详细的环境变量和限制见 [`extract-social-video-transcript/references/configuration.md`](extract-social-video-transcript/references/configuration.md)，实现设计见 [`docs/DESIGN.md`](docs/DESIGN.md)。

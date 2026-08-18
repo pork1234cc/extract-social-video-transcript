@@ -10,7 +10,7 @@ description: 从抖音、视频号和小红书视频笔记的分享文案或链�
 ## 执行流程
 
 1. 从用户输入中提取分享链接并识别平台。
-2. 检查 TikHub、Qwen Workspace、FFmpeg、Node.js 和视频号 Playwright 运行时。
+2. 检查 TikHub、Qwen Workspace、FFmpeg、Node.js 和视频号 Playwright 运行时；仓库环境未初始化时读取 `references/configuration.md`。
 3. 调用 `scripts/extract_transcript.py` 执行解析、媒体处理和识别。
 4. 返回逐字稿、平台、作品 ID、标题和作者等非敏感信息。
 5. 无论成功或失败，清理临时视频、音频、Token 和解密密钥。
@@ -27,17 +27,29 @@ description: 从抖音、视频号和小红书视频笔记的分享文案或链�
 
 ## 运行入口
 
+在完整仓库中使用时，从仓库根目录启动 Codex 或 Claude Code。Codex 通过 `.agents/skills/` 发现本 Skill，Claude Code 通过 `.claude/skills/` 发现本 Skill；两个入口均引用此处的核心说明和实现。
+
+首次使用先在仓库根目录初始化，再填写 `.env`：
+
 ```powershell
-python scripts/extract_transcript.py --input "分享文案或链接" --format markdown --output transcript.md
+py -3.12 .\scripts\bootstrap.py
+py -3.12 .\scripts\bootstrap.py --check
 ```
 
-保存到本地时优先使用 `--format markdown` 和 `.md` 扩展名；Markdown 始终包含无时间戳的分句逐字稿，有真实 ASR 分段时沿用其文本边界，否则按标点和长度切分。需要 SRT 时使用 `--format srt`，且只有 Qwen 响应包含真实时间戳时才能生成。首次处理视频号前，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`。完整安装与环境变量见 `references/configuration.md`。
+CLI 从仓库根目录运行：
+
+```powershell
+.\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py --input "分享文案或链接" --format markdown --output .\output
+```
+
+保存到本地时优先使用 `--format markdown` 并让 `--output` 指向目录。脚本将清洗逐字稿前 8 个字母、数字或汉字与采集时间组合为 `文案前8字_YYYYMMDD_HHMMSS.md`；空格、换行和标点不计数。显式传入 `.md` 文件路径时保留指定名称。Markdown 只保留基础信息和清洗逐字稿，不要生成分句逐字稿。需要 SRT 时使用 `--format srt`，且只有 Qwen 响应包含真实时间戳时才能生成。完整安装、macOS/Linux 命令与环境变量见 `references/configuration.md`。
 
 实现或排错 TikHub 字段映射时读取 `references/tikhub-api.md`；配置环境、依赖和限制时读取 `references/configuration.md`。
 
 ## 输出要求
 
-- 保存到本地时默认输出 UTF-8 Markdown，包含基础信息表、清洗逐字稿和无时间戳分句逐字稿。
+- 保存到本地时默认输出 UTF-8 Markdown，只包含基础信息表和清洗逐字稿，不要添加分句逐字稿章节。
+- 输出目录模式必须使用脚本生成的 `文案前8字_YYYYMMDD_HHMMSS.md` 文件名，不自行改回平台 ID 等不直观名称。
 - 只有用户明确要求纯文本时才使用 `--format text`。
 - 用户要求时间戳时，输出分段时间戳，不伪造 ASR 未返回的时间信息。
 - 不在输出或日志中暴露 API Token、媒体 Token、Cookie、临时媒体 URL 或 `decode_key`。

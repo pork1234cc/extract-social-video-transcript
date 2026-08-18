@@ -11,17 +11,34 @@
 
 ## 安装
 
-在仓库根目录执行：
+先安装 Python 3.12、Node.js 20 或更高版本、FFmpeg 和 ffprobe，并确保都已加入 `PATH`。在仓库根目录执行初始化脚本：
 
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install pytest==9.1.1 ruff==0.16.3
-Set-Location .\extract-social-video-transcript\tools\wechat-decrypt
-npm ci
-npx playwright install chromium
+py -3.12 .\scripts\bootstrap.py
 ```
 
-回到仓库根目录后可运行 `python extract-social-video-transcript/scripts/extract_transcript.py --help`。
+macOS 或 Linux 使用：
+
+```bash
+python3.12 scripts/bootstrap.py
+```
+
+脚本会创建 `.venv`、安装锁定的 Node.js 依赖和 Playwright Chromium，并在 `.env` 不存在时从 `.env.example` 创建。已有 `.env` 永远不会被覆盖。初始化需要下载 Node.js 依赖和 Chromium，但不会调用 TikHub 或 Qwen。
+
+开发者需要 pytest 和 ruff 时添加 `--dev`。完成 API 配置后运行无网络检查：
+
+```powershell
+py -3.12 .\scripts\bootstrap.py --check
+```
+
+如果不使用初始化脚本，必须自行完成等价步骤：创建 Python 3.12 虚拟环境，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`，并将 `.env.example` 复制为根目录 `.env`。
+
+## Agent 发现
+
+- Codex：从仓库根目录启动，通过 `.agents/skills/extract-social-video-transcript/SKILL.md` 自动发现。
+- Claude Code：从仓库根目录启动，通过 `.claude/skills/extract-social-video-transcript/SKILL.md` 自动发现。
+- 两个仓库级入口都引用 `extract-social-video-transcript/SKILL.md`，不复制实现或业务规则。
+- Agent 未发现新 Skill 时，重新启动会话。
 
 ## 必需变量
 
@@ -57,7 +74,7 @@ FFPROBE_PATH=
 WECHAT_DECRYPT_NODE_PATH=
 ```
 
-媒体下载硬限制当前为 500 MiB。Qwen 内联原始音频阈值为 7,500,000 字节，超过后使用 FFmpeg 按 180 秒分块。本地推荐输出 `markdown`；Markdown 始终包含无时间戳的“分句逐字稿”，优先沿用 ASR 分段文本边界，无分段时按标点和最多 48 个字符切分。`timestamps` 和 `srt` 只接受 ASR 返回的真实时间戳。
+媒体下载硬限制当前为 500 MiB。Qwen 内联原始音频阈值为 7,500,000 字节，超过后使用 FFmpeg 按 180 秒分块。本地推荐输出 `markdown`；Markdown 只包含基础信息和清洗逐字稿，不生成“分句逐字稿”。`timestamps` 和 `srt` 只接受 ASR 返回的真实时间戳。
 
 ## 运行
 
@@ -65,10 +82,19 @@ WECHAT_DECRYPT_NODE_PATH=
 .\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py `
   --input "分享文案或链接" `
   --format markdown `
-  --output .\output\transcript.md
+  --output .\output
 ```
 
-也可以省略 `--input`，从 stdin 传入完整分享文案。省略 `--output` 时，逐字稿写到 stdout，非敏感元数据写到 stderr。
+macOS 或 Linux 使用：
+
+```bash
+./.venv/bin/python extract-social-video-transcript/scripts/extract_transcript.py \
+  --input "分享文案或链接" \
+  --format markdown \
+  --output ./output
+```
+
+`--output` 指向已有目录或不带扩展名的新目录时，脚本自动生成 `文案前8字_YYYYMMDD_HHMMSS.md`；前 8 字只统计字母、数字和汉字，忽略空格、换行与标点。显式传入带扩展名的文件路径时保留指定名称。也可以省略 `--input`，从 stdin 传入完整分享文案；省略 `--output` 时，逐字稿写到 stdout，非敏感元数据写到 stderr。
 
 ## 安全要求
 
