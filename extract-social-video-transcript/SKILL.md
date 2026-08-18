@@ -31,13 +31,13 @@ description: 从抖音、视频号和小红书视频笔记的分享文案或链�
 python scripts/extract_transcript.py --input "分享文案或链接" --format markdown --output transcript.md
 ```
 
-保存到本地时优先使用 `--format markdown` 和 `.md` 扩展名；需要 SRT 时使用 `--format srt`。只有 Qwen 响应包含真实时间戳时才能生成 SRT 或 Markdown 分句章节。首次处理视频号前，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`。完整安装与环境变量见 `references/configuration.md`。
+保存到本地时优先使用 `--format markdown` 和 `.md` 扩展名；Markdown 始终包含无时间戳的分句逐字稿，有真实 ASR 分段时沿用其文本边界，否则按标点和长度切分。需要 SRT 时使用 `--format srt`，且只有 Qwen 响应包含真实时间戳时才能生成。首次处理视频号前，在 `tools/wechat-decrypt` 中执行 `npm ci` 和 `npx playwright install chromium`。完整安装与环境变量见 `references/configuration.md`。
 
 实现或排错 TikHub 字段映射时读取 `references/tikhub-api.md`；配置环境、依赖和限制时读取 `references/configuration.md`。
 
 ## 输出要求
 
-- 保存到本地时默认输出 UTF-8 Markdown，包含基础信息表和清洗逐字稿。
+- 保存到本地时默认输出 UTF-8 Markdown，包含基础信息表、清洗逐字稿和无时间戳分句逐字稿。
 - 只有用户明确要求纯文本时才使用 `--format text`。
 - 用户要求时间戳时，输出分段时间戳，不伪造 ASR 未返回的时间信息。
 - 不在输出或日志中暴露 API Token、媒体 Token、Cookie、临时媒体 URL 或 `decode_key`。

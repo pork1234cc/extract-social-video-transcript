@@ -71,9 +71,9 @@ E:\8-口播文案提取SKILL\
 | `tools/wechat-decrypt/` | Node + Playwright + WASM 密钥流桥接 | 已实现 |
 | `spoken_transcript/media/audio_extractor.py` | FFmpeg 音频提取与 ffprobe | 已实现 |
 | `spoken_transcript/transcription/qwen.py` | Qwen ASR 与 180 秒分块 | 已实现，模拟响应已测试 |
-| `spoken_transcript/transcription/formatter.py` | 纯文本、Markdown、真实时间戳和 SRT 格式化 | 已实现 |
-| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 62 通过，1 默认跳过 |
-| `tests/integration/` | 三平台在线 API 与 ASR 验收 | 抖音已通过，视频号/小红书待授权 |
+| `spoken_transcript/transcription/formatter.py` | 纯文本、无时间戳分句 Markdown、真实时间戳和 SRT 格式化 | 已实现 |
+| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 64 通过，1 默认跳过 |
+| `tests/integration/` | 三平台在线 API 与 ASR 验收 | 抖音、视频号已通过，小红书待授权 |
 | `docs/DESIGN.md` | 已确认设计、实现状态与外部验收项 | 已同步 |
 
 ## 禁止修改或提交
@@ -91,3 +91,4 @@ E:\8-口播文案提取SKILL\
 | 2026-08-18 | 创建 Python 3.12 虚拟环境、标准 Skill 入口和三平台模块骨架 |
 | 2026-08-18 | 完成 TikHub、下载、视频号本地解密、FFmpeg、Qwen、工作流和 CLI；真实视频号样本通过验证 |
 | 2026-08-18 | 新增本地 Markdown 归档格式；抖音在线样本完成 TikHub、下载、FFmpeg 和 Qwen ASR 端到端验收 |
+| 2026-08-18 | Markdown 改为始终输出无时间戳分句；视频号在线样本完成 TikHub、解密、FFmpeg 和 Qwen ASR 端到端验收 |

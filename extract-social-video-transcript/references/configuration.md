@@ -57,7 +57,7 @@ FFPROBE_PATH=
 WECHAT_DECRYPT_NODE_PATH=
 ```
 
-媒体下载硬限制当前为 500 MiB。Qwen 内联原始音频阈值为 7,500,000 字节，超过后使用 FFmpeg 按 180 秒分块。本地推荐输出 `markdown`；Markdown 只有在 ASR 返回真实分段时才包含“分句逐字稿”，`timestamps` 和 `srt` 同样只接受真实时间戳。
+媒体下载硬限制当前为 500 MiB。Qwen 内联原始音频阈值为 7,500,000 字节，超过后使用 FFmpeg 按 180 秒分块。本地推荐输出 `markdown`；Markdown 始终包含无时间戳的“分句逐字稿”，优先沿用 ASR 分段文本边界，无分段时按标点和最多 48 个字符切分。`timestamps` 和 `srt` 只接受 ASR 返回的真实时间戳。
 
 ## 运行
 

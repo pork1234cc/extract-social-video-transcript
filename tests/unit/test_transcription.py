@@ -185,7 +185,7 @@ def test_format_transcript_rejects_timestamp_output_without_segments() -> None:
 
 
 def test_format_transcript_supports_markdown_metadata_without_fake_timestamps() -> None:
-    """Markdown 应包含稳定元数据，且没有真实分段时省略时间戳章节。"""
+    """Markdown 应包含稳定元数据，并在无真实分段时输出无时间戳分句。"""
 
     media = MediaDescriptor(
         provider="tikhub",
@@ -229,11 +229,12 @@ def test_format_transcript_supports_markdown_metadata_without_fake_timestamps() 
     assert "| 标题/描述 | 测试\\|标题 第二行 |" in rendered
     assert "| 时长 | 01:05 |" in rendered
     assert "## 清洗逐字稿\n\n第一段。\n\n第二段。" in rendered
-    assert "## 分句逐字稿" not in rendered
+    assert "## 分句逐字稿\n\n- 第一段。\n- 第二段。" in rendered
+    assert "- [" not in rendered
 
 
-def test_format_transcript_markdown_includes_only_real_segments() -> None:
-    """Markdown 只应使用 ASR 返回的真实分段生成时间戳列表。"""
+def test_format_transcript_markdown_uses_real_segment_text_without_timestamps() -> None:
+    """Markdown 应沿用 ASR 真实分段的文本边界，但不显示时间戳。"""
 
     media = MediaDescriptor(
         provider="tikhub",
@@ -256,5 +257,31 @@ def test_format_transcript_markdown_includes_only_real_segments() -> None:
 
     rendered = format_transcript(result, "md", media=media)
 
-    assert "## 分句逐字稿\n\n- [00:00-00:01] 第一句。" in rendered
-    assert "- [00:01-00:03] 第二句。" in rendered
+    assert "## 分句逐字稿\n\n- 第一句。\n- 第二句。" in rendered
+    assert "- [" not in rendered
+
+
+def test_format_transcript_markdown_splits_long_text_without_timestamps() -> None:
+    """无真实分段时应按标点和长度切分，且不得伪造时间戳。"""
+
+    media = MediaDescriptor(
+        provider="tikhub",
+        platform=Platform.XIAOHONGSHU,
+        source_url="https://www.xiaohongshu.com/explore/example",
+        platform_id="xhs-id",
+        download_url="https://cdn.example.com/video.mp4",
+    )
+    result = TranscriptionResult(
+        provider="dashscope_qwen_asr",
+        model="qwen3-asr-flash",
+        text="第一句，第二句。" + "长" * 49,
+        language="zh",
+        duration_seconds=10.0,
+        segments=(),
+    )
+
+    rendered = format_transcript(result, "markdown", media=media)
+
+    assert "## 分句逐字稿\n\n- 第一句，\n- 第二句。" in rendered
+    assert f"- {'长' * 48}\n- 长" in rendered
+    assert "- [" not in rendered
