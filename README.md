@@ -12,7 +12,7 @@
 | 视频号 | 支持 | 本地 Node.js、Playwright 和 WASM 解密，不向第三方解密站点发送密钥 |
 | 小红书 | 支持视频笔记 | 不支持图文笔记 OCR |
 
-输出支持 Markdown、纯文本、真实时间戳和 SRT。默认本地归档使用 Markdown，只包含基础信息和清洗逐字稿。
+输出支持 Markdown、纯文本、真实时间戳和 SRT。默认本地归档使用 Markdown，只包含基础信息和清洗逐字稿；提取成功后会自动写入飞书多维表格，缺少的目标字段会自动创建。
 
 ## 使用前准备
 
@@ -149,6 +149,30 @@ claude
 - `timestamps`：仅在 Qwen 返回真实时间戳时可用。
 - `srt`：仅在 Qwen 返回真实时间戳时可用。
 
+## 写入飞书多维表格
+
+飞书写入默认开启。先在飞书开放平台创建企业自建应用，为它开通“查看、评论、编辑和管理多维表格”权限并发布版本；同时启用机器人能力，将应用添加为目标多维表格的文档应用并授予编辑权限。
+
+在 `.env` 中填写：
+
+```env
+FEISHU_APP_ID=你的飞书应用_ID
+FEISHU_APP_SECRET=你的飞书应用密钥
+FEISHU_BITABLE_APP_TOKEN=目标多维表格_App_Token
+FEISHU_BITABLE_TABLE_ID=目标数据表_Table_ID
+```
+
+运行：
+
+```powershell
+.\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py `
+  --input "分享文案或链接" `
+  --format markdown `
+  --output .\output
+```
+
+脚本会写入 `口播文案`、`平台`、`作品ID`、`标题`、`作者`、`原链接`、`时长（秒）`、`语言` 和 `采集时间`。缺少字段时自动创建；同名字段类型不兼容时停止写入，不会修改已有字段。本地文件会先于飞书写入保存，所以配置缺失或飞书失败不会删除已经生成的逐字稿，但命令会返回错误。单次只需本地提取时添加 `--no-feishu`；旧命令中的 `--feishu` 仍然兼容。
+
 ## 开发与验证
 
 需要运行测试时，在初始化命令后添加 `--dev`：
@@ -159,7 +183,7 @@ py -3.12 .\scripts\bootstrap.py --dev
 .\.venv\Scripts\python.exe -m pytest --basetemp .\pytest-tmp-local
 ```
 
-默认测试使用模拟响应，不产生 TikHub 或 Qwen 费用。在线集成测试必须由使用者明确配置并主动执行。
+默认测试使用模拟响应，不产生 TikHub、Qwen 或飞书在线调用。在线集成测试必须由使用者明确配置并主动执行。
 
 ## 常见问题
 
@@ -182,6 +206,7 @@ py -3.12 .\scripts\bootstrap.py --dev
 ## 安全说明
 
 - 不要把真实密钥写入 `.env.example`、README、Issue 或日志。
+- 不记录飞书 App Secret、`tenant_access_token` 或目标表访问凭证。
 - `.env`、临时媒体、输出目录、浏览器依赖和本地虚拟环境均已排除在 Git 提交之外。
 - 视频号 `decode_key` 仅通过本地进程 stdin 传递，不写入命令行参数或逐字稿。
 - 下载只允许 HTTPS 公网地址，并限制媒体大小和重定向目标。

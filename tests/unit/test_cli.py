@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from pathlib import Path
 
 from extract_transcript import main
-from spoken_transcript.errors import InvalidInputError
+from spoken_transcript.errors import FeishuWriteError, InvalidInputError
 from spoken_transcript.models import MediaDescriptor, Platform, TranscriptionResult
 from spoken_transcript.workflow import TranscriptJobResult
 
@@ -50,6 +51,7 @@ def test_main_writes_utf8_output_and_passes_format(tmp_path: Path, capsys: objec
             "text",
             "--output",
             str(output_path),
+            "--no-feishu",
         ],
         workflow_runner=fake_runner,
     )
@@ -65,7 +67,7 @@ def test_main_prints_transcript_when_output_is_omitted(capsys: object) -> None:
     """未指定文件时将逐字稿写到 stdout。"""
 
     exit_code = main(
-        ["--input", "https://v.douyin.com/test/"],
+        ["--input", "https://v.douyin.com/test/", "--no-feishu"],
         workflow_runner=lambda _text, **_kwargs: job_result(),
     )
 
@@ -93,6 +95,7 @@ def test_main_accepts_markdown_output(tmp_path: Path) -> None:
             "markdown",
             "--output",
             str(output_path),
+            "--no-feishu",
         ],
         workflow_runner=fake_runner,
     )
@@ -126,6 +129,7 @@ def test_main_generates_clear_markdown_filename_for_output_directory(
             "markdown",
             "--output",
             str(output_dir),
+            "--no-feishu",
         ],
         workflow_runner=fake_runner,
     )
@@ -155,7 +159,7 @@ def test_main_reads_input_from_stdin(monkeypatch: object) -> None:
         received.append(input_text)
         return job_result()
 
-    assert main([], workflow_runner=fake_runner) == 0
+    assert main(["--no-feishu"], workflow_runner=fake_runner) == 0
     assert received == ["stdin https://v.douyin.com/test/"]
 
 
@@ -175,3 +179,95 @@ def test_main_returns_one_for_domain_error(capsys: object) -> None:
     assert captured.out == ""
     assert captured.err == "错误: 链接无效\n"
     assert "Traceback" not in captured.err
+
+
+def test_main_writes_to_feishu_by_default(capsys: object) -> None:
+    """未指定开关时应默认调用飞书写入器。"""
+
+    calls: list[tuple[TranscriptJobResult, datetime]] = []
+
+    def fake_feishu_writer(
+        result: TranscriptJobResult,
+        *,
+        collected_at: datetime,
+    ) -> str:
+        calls.append((result, collected_at))
+        return "rec-test"
+
+    exit_code = main(
+        ["--input", "https://v.douyin.com/test/"],
+        workflow_runner=lambda _text, **_kwargs: job_result(),
+        feishu_writer=fake_feishu_writer,
+    )
+
+    captured = capsys.readouterr()  # type: ignore[attr-defined]
+    assert exit_code == 0
+    assert len(calls) == 1
+    assert calls[0][0].transcription.text == "CLI 逐字稿"
+    assert calls[0][1].tzinfo is not None
+    assert "飞书多维表格写入成功" in captured.err
+
+
+def test_main_keeps_explicit_feishu_flag_compatible() -> None:
+    """保留 --feishu 参数以兼容已有命令。"""
+
+    calls: list[TranscriptJobResult] = []
+
+    def fake_writer(result: TranscriptJobResult, **_kwargs: object) -> str:
+        calls.append(result)
+        return "rec-compatible"
+
+    assert (
+        main(
+            ["--input", "https://v.douyin.com/test/", "--feishu"],
+            workflow_runner=lambda _text, **_kwargs: job_result(),
+            feishu_writer=fake_writer,
+        )
+        == 0
+    )
+    assert len(calls) == 1
+
+
+def test_main_does_not_write_to_feishu_with_no_feishu_flag() -> None:
+    """显式传入 --no-feishu 时不得产生外部写入。"""
+
+    def unexpected_writer(_result: TranscriptJobResult, **_kwargs: object) -> str:
+        raise AssertionError("不应调用飞书写入器")
+
+    assert (
+        main(
+            ["--input", "https://v.douyin.com/test/", "--no-feishu"],
+            workflow_runner=lambda _text, **_kwargs: job_result(),
+            feishu_writer=unexpected_writer,
+        )
+        == 0
+    )
+
+
+def test_main_keeps_local_output_when_feishu_write_fails(
+    tmp_path: Path,
+    capsys: object,
+) -> None:
+    """飞书写入失败时应保留已经成功保存的本地逐字稿。"""
+
+    output_path = tmp_path / "逐字稿.txt"
+
+    def failing_writer(_result: TranscriptJobResult, **_kwargs: object) -> str:
+        raise FeishuWriteError("飞书字段类型不兼容")
+
+    exit_code = main(
+        [
+            "--input",
+            "https://v.douyin.com/test/",
+            "--output",
+            str(output_path),
+        ],
+        workflow_runner=lambda _text, **_kwargs: job_result("已保存文案"),
+        feishu_writer=failing_writer,
+    )
+
+    captured = capsys.readouterr()  # type: ignore[attr-defined]
+    assert exit_code == 1
+    assert output_path.read_text(encoding="utf-8") == "已保存文案"
+    assert "逐字稿已保存" in captured.err
+    assert "错误: 飞书字段类型不兼容" in captured.err

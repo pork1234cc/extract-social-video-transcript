@@ -34,6 +34,7 @@ E:\8-口播文案提取SKILL\
 │       └── spoken_transcript\
 │           ├── __init__.py
 │           ├── errors.py
+│           ├── feishu.py
 │           ├── input_parser.py
 │           ├── models.py
 │           ├── workflow.py
@@ -83,7 +84,8 @@ E:\8-口播文案提取SKILL\
 | `spoken_transcript/media/audio_extractor.py` | FFmpeg 音频提取与 ffprobe | 已实现 |
 | `spoken_transcript/transcription/qwen.py` | Qwen ASR 与 180 秒分块 | 已实现，模拟响应已测试 |
 | `spoken_transcript/transcription/formatter.py` | 纯文本、清洗逐字稿 Markdown、真实时间戳和 SRT 格式化 | 已实现 |
-| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 70 通过，1 默认跳过 |
+| `spoken_transcript/feishu.py` | 飞书自建应用鉴权、字段同步和多维表格记录写入 | 已实现，模拟响应已测试 |
+| `tests/unit/` | 无付费调用的单元与可选 WASM 向量测试 | 81 通过，1 默认跳过 |
 | `tests/integration/` | 三平台在线 API 与 ASR 验收 | 抖音、视频号已通过，小红书待授权 |
 
 ## 禁止修改或提交
@@ -106,3 +108,5 @@ E:\8-口播文案提取SKILL\
 | 2026-08-18 | 根据确认要求移除 Markdown 分句逐字稿，只保留基础信息和清洗逐字稿 |
 | 2026-08-18 | 新增 Codex/Claude Code 仓库级发现入口、跨平台初始化脚本和完整 README |
 | 2026-08-18 | 从公开仓库移除内部设计文档，并清理所有引用 |
+| 2026-08-18 | 新增显式 `--feishu` 多维表格写入、缺失字段自动创建和字段类型冲突保护 |
+| 2026-08-19 | 飞书写入改为每次提取默认执行，新增 `--no-feishu` 单次关闭开关并保留旧参数兼容 |

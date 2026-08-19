@@ -1,4 +1,4 @@
-"""输入、供应商、媒体处理和语音识别错误类型。"""
+"""输入、供应商、媒体处理、语音识别和外部写入错误类型。"""
 
 from __future__ import annotations
 
@@ -49,6 +49,10 @@ class AudioExtractError(TranscriptError):
 
 class TranscriptionError(TranscriptError):
     """Qwen ASR 请求或响应解析失败。"""
+
+
+class FeishuWriteError(TranscriptError):
+    """飞书多维表格配置、鉴权、字段同步或记录写入失败。"""
 
 
 class CleanupError(TranscriptError):

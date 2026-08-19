@@ -10,9 +10,11 @@ from datetime import datetime
 from pathlib import Path
 
 from spoken_transcript.errors import TranscriptError
+from spoken_transcript.feishu import FeishuBitableClient, FeishuBitableConfig
 from spoken_transcript.workflow import TranscriptJobResult, run_transcript_job
 
 WorkflowRunner = Callable[..., TranscriptJobResult]
+FeishuWriter = Callable[..., str]
 
 
 def _configure_console_encoding() -> None:
@@ -64,6 +66,20 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("text", "markdown", "timestamps", "srt"),
         default=os.environ.get("TRANSCRIPT_OUTPUT_FORMAT", "text").strip().lower() or "text",
         help="输出格式，支持本地 Markdown，默认读取 TRANSCRIPT_OUTPUT_FORMAT 或使用 text",
+    )
+    feishu_group = parser.add_mutually_exclusive_group()
+    feishu_group.add_argument(
+        "--feishu",
+        dest="feishu",
+        action="store_true",
+        default=True,
+        help="将提取结果按字段写入飞书多维表格（默认开启）",
+    )
+    feishu_group.add_argument(
+        "--no-feishu",
+        dest="feishu",
+        action="store_false",
+        help="本次提取不写入飞书多维表格",
     )
     return parser
 
@@ -140,10 +156,22 @@ def _print_metadata(result: TranscriptJobResult) -> None:
     print(" | ".join(fields), file=sys.stderr)
 
 
+def _write_feishu_record(
+    result: TranscriptJobResult,
+    *,
+    collected_at: datetime,
+) -> str:
+    """从环境加载飞书配置并写入一条多维表格记录。"""
+
+    client = FeishuBitableClient(FeishuBitableConfig.from_env())
+    return client.write_transcript(result, collected_at=collected_at)
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
     workflow_runner: WorkflowRunner = run_transcript_job,
+    feishu_writer: FeishuWriter = _write_feishu_record,
 ) -> int:
     """运行三平台逐字稿提取命令。"""
 
@@ -169,6 +197,9 @@ def main(
             )
             _write_output(output_path, result.rendered_text)
             print(f"逐字稿已保存: {output_path}", file=sys.stderr)
+        if args.feishu:
+            feishu_writer(result, collected_at=collected_at)
+            print("飞书多维表格写入成功", file=sys.stderr)
     except (TranscriptError, ValueError, OSError) as error:
         print(f"错误: {error}", file=sys.stderr)
         return 1

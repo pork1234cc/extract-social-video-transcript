@@ -1,7 +1,7 @@
 # 项目备忘录
 
 项目名：三平台口播逐字稿提取 Skill  
-技术栈：Python 3.12、TikHub、FFmpeg、Qwen ASR、Node.js、Playwright、WASM、Codex Skill
+技术栈：Python 3.12、TikHub、FFmpeg、Qwen ASR、飞书开放平台、Node.js、Playwright、WASM、Codex Skill
 当前阶段：RELEASE / 发布准备
 
 ## 约定
@@ -17,8 +17,8 @@
 
 - [x] DESIGN：三平台、TikHub、视频号解密和媒体处理决策已固化到核心 Skill、参考文档和项目备忘录。
 - [x] SCAFFOLD：Python 3.12 虚拟环境、Skill 入口和目录骨架已创建。
-- [x] DEV：三平台解析、媒体处理、Qwen ASR、工作流和 CLI 已实现。
-- [x] DEBUG：71 个测试通过；1 个浏览器/WASM 向量测试默认跳过但已显式运行通过；真实视频号样本已通过 `ftyp` 和 ffprobe；抖音、视频号、小红书在线样本已完成端到端 ASR；小红书 App V2 真实响应结构已加入回归测试。
+- [x] DEV：三平台解析、媒体处理、Qwen ASR、工作流、CLI 和可选飞书多维表格写入已实现。
+- [x] DEBUG：81 个测试通过；1 个浏览器/WASM 向量测试默认跳过但已显式运行通过；飞书鉴权、字段创建、类型冲突、默认写入、关闭开关和凭据脱敏均有模拟回归测试；真实视频号样本已通过 `ftyp` 和 ffprobe；抖音、视频号、小红书在线样本已完成端到端 ASR；小红书 App V2 真实响应结构已加入回归测试。
 - [ ] RELEASE：仓库级安装说明、双 Agent 发现入口、初始化脚本和三平台在线验收已完成；最终发布检查与正式发布待执行。
 
 ## 高频问题记录
@@ -41,8 +41,10 @@
 - `--output` 指向目录时，使用清洗逐字稿前 8 个有效文字与采集时间自动命名；显式文件路径和 stdout 行为保持兼容。
 - 仓库分发只维护一份 `extract-social-video-transcript/` 核心 Skill；Codex 与 Claude Code 使用各自的仓库级薄入口引用它。
 - `scripts/bootstrap.py` 负责创建本地环境、安装视频号依赖和生成 `.env`，但不安装系统级工具、不覆盖已有 `.env`、不调用付费业务 API。
+- 飞书写入在每次提取后默认执行；仅用户明确要求时使用 `--no-feishu` 单次关闭，旧 `--feishu` 参数保持兼容。固定字段按名称检查并自动创建缺失项，同名类型冲突时停止且不改表结构；本地文件先于飞书写入保存。
 - `docs/DESIGN.md` 属于内部设计材料，不纳入公开仓库；发布说明只引用核心 Skill 和 `references/`。
 
 ## 未解决事项
 
 - 执行最终发布检查和仓库发布。
+- 飞书真实多维表格在线写入待用户配置应用权限和目标表后验收。
