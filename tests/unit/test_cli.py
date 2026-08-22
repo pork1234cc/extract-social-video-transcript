@@ -6,7 +6,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from extract_transcript import main
+from extract_transcript import build_parser, main
 from spoken_transcript.errors import FeishuWriteError, InvalidInputError
 from spoken_transcript.models import MediaDescriptor, Platform, TranscriptionResult
 from spoken_transcript.workflow import TranscriptJobResult
@@ -31,6 +31,16 @@ def job_result(text: str = "CLI 逐字稿") -> TranscriptJobResult:
         text=text,
     )
     return TranscriptJobResult(media, transcription, text)
+
+
+def test_parser_uses_markdown_format_by_default(monkeypatch: object) -> None:
+    """未配置输出格式时应默认生成适合归档的 Markdown。"""
+
+    monkeypatch.delenv("TRANSCRIPT_OUTPUT_FORMAT", raising=False)  # type: ignore[attr-defined]
+
+    args = build_parser().parse_args(["--input", "https://v.douyin.com/test/"])
+
+    assert args.format == "markdown"
 
 
 def test_main_writes_utf8_output_and_passes_format(tmp_path: Path, capsys: object) -> None:
@@ -331,9 +341,18 @@ def test_main_runs_batch_file_in_order_and_deduplicates_urls(
     assert "失败: 0" in captured.err
 
 
-def test_main_continues_batch_after_one_item_fails(tmp_path: Path, capsys: object) -> None:
+def test_main_continues_batch_after_one_item_fails(
+    tmp_path: Path,
+    capsys: object,
+    monkeypatch: object,
+) -> None:
     """批量任务中的单条失败不应阻止后续链接继续处理。"""
 
+    monkeypatch.delenv("TRANSCRIPT_OUTPUT_FORMAT", raising=False)  # type: ignore[attr-defined]
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        "extract_transcript._load_local_environment",
+        lambda: None,
+    )
     batch_path = tmp_path / "链接.txt"
     batch_path.write_text(
         "\n".join(
@@ -371,7 +390,7 @@ def test_main_continues_batch_after_one_item_fails(tmp_path: Path, capsys: objec
         "https://v.douyin.com/failing/",
         "https://v.douyin.com/third/",
     ]
-    assert len(list((tmp_path / "output").glob("*.txt"))) == 2
+    assert len(list((tmp_path / "output").glob("*.md"))) == 2
     assert "第 2 行失败: 模拟单条失败" in captured.err
     assert "成功: 2" in captured.err
     assert "失败: 1" in captured.err
@@ -383,6 +402,11 @@ def test_main_uses_default_output_directory_for_batch(
 ) -> None:
     """批量模式省略输出参数时应将每条结果保存到当前目录的 output。"""
 
+    monkeypatch.delenv("TRANSCRIPT_OUTPUT_FORMAT", raising=False)  # type: ignore[attr-defined]
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        "extract_transcript._load_local_environment",
+        lambda: None,
+    )
     monkeypatch.chdir(tmp_path)  # type: ignore[attr-defined]
     batch_path = tmp_path / "链接.txt"
     batch_path.write_text("https://v.douyin.com/test/\n", encoding="utf-8")
@@ -393,7 +417,7 @@ def test_main_uses_default_output_directory_for_batch(
     )
 
     assert exit_code == 0
-    assert len(list((tmp_path / "output").glob("*.txt"))) == 1
+    assert len(list((tmp_path / "output").glob("*.md"))) == 1
 
 
 def test_main_rejects_unsupported_batch_file_extension(

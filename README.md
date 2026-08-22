@@ -70,11 +70,7 @@ DASHSCOPE_API_KEY=你的_DashScope_Key
 DASHSCOPE_ASR_WORKSPACE_ID=你的_Workspace_ID
 ```
 
-如果已经有完整的 Qwen ASR OpenAI 兼容接口地址，可以不填 Workspace ID，改为：
-
-```env
-DASHSCOPE_ASR_BASE_URL=https://你的兼容接口地址/v1
-```
+TikHub 地址、超时与重试次数，以及 Qwen ASR 的地址、地区、模型、语言和输出格式均使用程序内置默认值，无需写入 `.env`。FFmpeg、ffprobe 和 Node.js 会自动从 `PATH` 查找。
 
 配置完成后执行无网络检查：
 
@@ -207,15 +203,15 @@ py -3.12 .\scripts\bootstrap.py --dev
 
 ### 提示未找到 FFmpeg 或 ffprobe
 
-安装 FFmpeg，并确保初始化时 `PATH` 中能找到 `ffmpeg` 和 `ffprobe`。初始化完成后，如果运行任务时希望固定使用特定可执行文件，可以在 `.env` 中分别填写 `FFMPEG_PATH` 和 `FFPROBE_PATH` 的绝对路径。
+安装 FFmpeg，并确保 `PATH` 中能找到 `ffmpeg` 和 `ffprobe`，然后重新运行初始化检查。
 
 ### 视频号提示缺少 Node 依赖或 Chromium
 
 重新执行初始化脚本。不要手工提交 `node_modules/`；依赖会根据 `package-lock.json` 重建。
 
-### Qwen 提示缺少 Workspace ID 或基础地址
+### Qwen 提示缺少 Workspace ID
 
-必须配置 `DASHSCOPE_ASR_WORKSPACE_ID` 或 `DASHSCOPE_ASR_BASE_URL` 其中之一。基础地址必须使用 HTTPS。
+在 `.env` 中填写 `DASHSCOPE_ASR_WORKSPACE_ID`；程序会根据 Workspace ID 自动生成 HTTPS 接口地址。
 
 ### Agent 没有发现 Skill
 
