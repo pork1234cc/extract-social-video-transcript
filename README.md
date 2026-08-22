@@ -12,7 +12,7 @@
 | 视频号 | 支持 | 本地 Node.js、Playwright 和 WASM 解密，不向第三方解密站点发送密钥 |
 | 小红书 | 支持视频笔记 | 不支持图文笔记 OCR |
 
-输出支持 Markdown、纯文本、真实时间戳和 SRT。默认本地归档使用 Markdown，只包含基础信息和清洗逐字稿；提取成功后会自动写入飞书多维表格，缺少的目标字段会自动创建。
+输出支持 Markdown、纯文本、真实时间戳和 SRT。既可以处理单条分享文案，也可以读取每行一个链接的 `.md` 或 `.txt` 文件并依次批量提取。默认本地归档使用 Markdown，只包含基础信息和清洗逐字稿；提取成功后会自动写入飞书多维表格，缺少的目标字段会自动创建。
 
 ## 使用前准备
 
@@ -141,6 +141,24 @@ claude
 ```
 
 `--output` 指向目录时，文件名采用 `逐字稿前8个有效文字_YYYYMMDD_HHMMSS.md`。省略 `--output` 时，逐字稿写到标准输出。
+
+批量提取时，先准备 UTF-8 编码的 `.md` 或 `.txt` 文件，每个非空行放一个链接，然后执行：
+
+```powershell
+.\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py `
+  --batch-file .\links.md `
+  --format markdown `
+  --output .\output
+```
+
+```bash
+./.venv/bin/python extract-social-video-transcript/scripts/extract_transcript.py \
+  --batch-file ./links.txt \
+  --format markdown \
+  --output ./output
+```
+
+批量模式严格按首次出现顺序串行执行。空行会被忽略；使用现有链接提取规则规范化后，完全相同的 URL 只处理一次，不会把不同短链或查询参数不同的 URL 合并。单条失败会记录所在行并继续处理，其余成功结果仍会保存并按默认配置写入飞书。结束时输出总行数、有效链接数、重复跳过数、成功数和失败数；只要有一条失败，退出码就是 `1`。批量模式省略 `--output` 时默认保存到当前目录的 `output`，显式传入时必须是目录；文件名冲突时会自动追加数字序号。
 
 可用格式：
 

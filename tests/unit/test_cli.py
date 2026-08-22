@@ -271,3 +271,141 @@ def test_main_keeps_local_output_when_feishu_write_fails(
     assert output_path.read_text(encoding="utf-8") == "已保存文案"
     assert "逐字稿已保存" in captured.err
     assert "错误: 飞书字段类型不兼容" in captured.err
+
+
+def test_main_runs_batch_file_in_order_and_deduplicates_urls(
+    tmp_path: Path,
+    capsys: object,
+) -> None:
+    """批量文件应按首次出现顺序串行处理，并跳过规范化后的重复链接。"""
+
+    batch_path = tmp_path / "链接.md"
+    batch_path.write_text(
+        "\n".join(
+            [
+                "https://v.douyin.com/first/",
+                "",
+                "重复链接：https://v.douyin.com/first/，",
+                "https://xhslink.com/o/second",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    output_dir = tmp_path / "output"
+    workflow_calls: list[str] = []
+    feishu_calls: list[str] = []
+
+    def fake_runner(input_text: str, *, output_format: str) -> TranscriptJobResult:
+        workflow_calls.append(input_text)
+        return job_result(f"第{len(workflow_calls)}条批量文案")
+
+    def fake_writer(result: TranscriptJobResult, **_kwargs: object) -> str:
+        feishu_calls.append(result.transcription.text)
+        return f"record-{len(feishu_calls)}"
+
+    exit_code = main(
+        [
+            "--batch-file",
+            str(batch_path),
+            "--format",
+            "markdown",
+            "--output",
+            str(output_dir),
+        ],
+        workflow_runner=fake_runner,
+        feishu_writer=fake_writer,
+    )
+
+    captured = capsys.readouterr()  # type: ignore[attr-defined]
+    assert exit_code == 0
+    assert workflow_calls == [
+        "https://v.douyin.com/first/",
+        "https://xhslink.com/o/second",
+    ]
+    assert feishu_calls == ["第1条批量文案", "第2条批量文案"]
+    assert len(list(output_dir.glob("*.md"))) == 2
+    assert "总行数: 4" in captured.err
+    assert "有效链接: 2" in captured.err
+    assert "重复跳过: 1" in captured.err
+    assert "成功: 2" in captured.err
+    assert "失败: 0" in captured.err
+
+
+def test_main_continues_batch_after_one_item_fails(tmp_path: Path, capsys: object) -> None:
+    """批量任务中的单条失败不应阻止后续链接继续处理。"""
+
+    batch_path = tmp_path / "链接.txt"
+    batch_path.write_text(
+        "\n".join(
+            [
+                "https://v.douyin.com/first/",
+                "https://v.douyin.com/failing/",
+                "https://v.douyin.com/third/",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    workflow_calls: list[str] = []
+
+    def fake_runner(input_text: str, *, output_format: str) -> TranscriptJobResult:
+        workflow_calls.append(input_text)
+        if "failing" in input_text:
+            raise InvalidInputError("模拟单条失败")
+        return job_result(f"成功文案{len(workflow_calls)}")
+
+    exit_code = main(
+        [
+            "--batch-file",
+            str(batch_path),
+            "--output",
+            str(tmp_path / "output"),
+            "--no-feishu",
+        ],
+        workflow_runner=fake_runner,
+    )
+
+    captured = capsys.readouterr()  # type: ignore[attr-defined]
+    assert exit_code == 1
+    assert workflow_calls == [
+        "https://v.douyin.com/first/",
+        "https://v.douyin.com/failing/",
+        "https://v.douyin.com/third/",
+    ]
+    assert len(list((tmp_path / "output").glob("*.txt"))) == 2
+    assert "第 2 行失败: 模拟单条失败" in captured.err
+    assert "成功: 2" in captured.err
+    assert "失败: 1" in captured.err
+
+
+def test_main_uses_default_output_directory_for_batch(
+    tmp_path: Path,
+    monkeypatch: object,
+) -> None:
+    """批量模式省略输出参数时应将每条结果保存到当前目录的 output。"""
+
+    monkeypatch.chdir(tmp_path)  # type: ignore[attr-defined]
+    batch_path = tmp_path / "链接.txt"
+    batch_path.write_text("https://v.douyin.com/test/\n", encoding="utf-8")
+
+    exit_code = main(
+        ["--batch-file", str(batch_path), "--no-feishu"],
+        workflow_runner=lambda _text, **_kwargs: job_result("默认目录文案"),
+    )
+
+    assert exit_code == 0
+    assert len(list((tmp_path / "output").glob("*.txt"))) == 1
+
+
+def test_main_rejects_unsupported_batch_file_extension(
+    tmp_path: Path,
+    capsys: object,
+) -> None:
+    """批量输入仅接受 Markdown 或纯文本文件。"""
+
+    batch_path = tmp_path / "链接.csv"
+    batch_path.write_text("https://v.douyin.com/test/\n", encoding="utf-8")
+
+    exit_code = main(["--batch-file", str(batch_path), "--no-feishu"])
+
+    assert exit_code == 1
+    assert "批量文件仅支持 .md 或 .txt" in capsys.readouterr().err  # type: ignore[attr-defined]

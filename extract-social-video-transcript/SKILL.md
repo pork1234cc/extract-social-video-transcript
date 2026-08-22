@@ -9,7 +9,7 @@ description: 从抖音、视频号和小红书视频笔记中提取口播逐字�
 
 ## 执行流程
 
-1. 从用户输入中提取分享链接并识别平台。
+1. 从用户输入中提取分享链接并识别平台；用户传入 `.md` 或 `.txt` 批量文件时，按每个非空行一个链接读取。
 2. 检查 TikHub、Qwen Workspace、FFmpeg、Node.js 和视频号 Playwright 运行时；仓库环境未初始化时读取 `references/configuration.md`。
 3. 调用 `scripts/extract_transcript.py` 执行解析、媒体处理和识别。
 4. 返回逐字稿、平台、作品 ID、标题和作者等非敏感信息。
@@ -43,6 +43,14 @@ CLI 从仓库根目录运行：
 .\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py --input "分享文案或链接" --format markdown --output .\output
 ```
 
+批量文件按首次出现顺序串行执行：
+
+```powershell
+.\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py --batch-file .\links.md --format markdown --output .\output
+```
+
+`--batch-file` 只接受 UTF-8 `.md` 或 `.txt` 文件，每个非空行包含一个链接。空行忽略，按现有链接解析规则规范化后完全相同的 URL 自动去重；不同短链或查询参数不同的 URL 不合并。单条失败时记录行号并继续后续任务，最终汇总总行数、有效链接数、重复跳过数、成功数和失败数；存在失败时返回退出码 `1`。批量模式省略 `--output` 时默认使用 `./output`，显式指定时必须是目录；文件名冲突时追加数字序号，避免覆盖已有结果。
+
 保存到本地时优先使用 `--format markdown` 并让 `--output` 指向目录。脚本将清洗逐字稿前 8 个字母、数字或汉字与采集时间组合为 `文案前8字_YYYYMMDD_HHMMSS.md`；空格、换行和标点不计数。显式传入 `.md` 文件路径时保留指定名称。Markdown 只保留基础信息和清洗逐字稿，不要生成分句逐字稿。需要 SRT 时使用 `--format srt`，且只有 Qwen 响应包含真实时间戳时才能生成。完整安装、macOS/Linux 命令与环境变量见 `references/configuration.md`。
 
 默认命令会同时写入飞书多维表格：
@@ -62,6 +70,7 @@ CLI 从仓库根目录运行：
 - 只有用户明确要求纯文本时才使用 `--format text`。
 - 用户要求时间戳时，输出分段时间戳，不伪造 ASR 未返回的时间信息。
 - 默认写入飞书；只有用户明确要求不写飞书时才传入 `--no-feishu`。飞书失败不得删除已保存的本地逐字稿。
+- 批量任务必须严格串行；每个成功项独立保存并独立写入飞书，单条失败不得阻止后续链接处理。
 - 不在输出或日志中暴露 API Token、媒体 Token、Cookie、临时媒体 URL 或 `decode_key`。
 - 不在输出或日志中暴露飞书 App Secret 或 `tenant_access_token`。
 

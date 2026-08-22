@@ -127,6 +127,26 @@ macOS 或 Linux 使用：
 
 `--output` 指向已有目录或不带扩展名的新目录时，脚本自动生成 `文案前8字_YYYYMMDD_HHMMSS.md`；前 8 字只统计字母、数字和汉字，忽略空格、换行与标点。显式传入带扩展名的文件路径时保留指定名称。也可以省略 `--input`，从 stdin 传入完整分享文案；省略 `--output` 时，逐字稿写到 stdout，非敏感元数据写到 stderr。默认自动写入飞书；传入 `--no-feishu` 时，本次任务不会读取飞书配置或产生飞书写入。
 
+批量提取只接受 UTF-8 编码的 `.md` 或 `.txt` 文件，每个非空行放一个链接：
+
+```powershell
+.\.venv\Scripts\python.exe .\extract-social-video-transcript\scripts\extract_transcript.py `
+  --batch-file .\links.md `
+  --format markdown `
+  --output .\output
+```
+
+macOS 或 Linux 使用：
+
+```bash
+./.venv/bin/python extract-social-video-transcript/scripts/extract_transcript.py \
+  --batch-file ./links.txt \
+  --format markdown \
+  --output ./output
+```
+
+`--batch-file` 与 `--input` 互斥。脚本忽略空行，使用单条模式的链接提取规则规范化 URL，并按首次出现顺序去重和串行处理；不同短链或查询参数不同的 URL 仍视为不同输入。每条成功结果独立保存，并在未指定 `--no-feishu` 时独立写入飞书。单条失败只记录行号和错误，不中断后续任务；批量结束后输出总行数、有效链接数、重复跳过数、成功数和失败数，存在任何失败时退出码为 `1`。省略 `--output` 时默认写入当前目录的 `output`；显式指定时必须是目录。同秒内生成相同前缀文件名时自动追加 `_2`、`_3` 等数字序号。
+
 ## 安全要求
 
 - 将真实密钥写入本地 `.env`，不得修改 `.env.example` 填入密钥。
