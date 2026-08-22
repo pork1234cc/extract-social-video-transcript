@@ -29,7 +29,6 @@ REQUIRED_FIELDS: tuple[tuple[str, int], ...] = (
     ("作者", FIELD_TEXT),
     ("原链接", FIELD_TEXT),
     ("时长（秒）", FIELD_NUMBER),
-    ("语言", FIELD_TEXT),
     ("采集时间", FIELD_DATE),
 )
 
@@ -224,7 +223,6 @@ class FeishuBitableClient:
             "标题": result.media.title,
             "作者": result.media.author,
             "原链接": result.media.source_url,
-            "语言": result.transcription.language,
             "采集时间": int(collected_at.timestamp() * 1000),
         }
         duration = result.media.duration_seconds

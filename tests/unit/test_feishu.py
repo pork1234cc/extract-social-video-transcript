@@ -96,7 +96,7 @@ def test_config_from_env_reports_all_missing_values(monkeypatch: pytest.MonkeyPa
 
 
 def test_write_transcript_creates_missing_fields_then_record() -> None:
-    """空表应自动补齐字段，并按字段写入逐字稿记录。"""
+    """空表应自动补齐字段，并按字段写入不含语言的逐字稿记录。"""
 
     responses = [
         {"code": 0, "tenant_access_token": "tenant-secret"},
@@ -113,6 +113,7 @@ def test_write_transcript_creates_missing_fields_then_record() -> None:
     )
 
     assert record_id == "rec-1"
+    assert "语言" not in {name for name, _ in REQUIRED_FIELDS}
     field_calls = [call for call in requester.calls if "/fields?client_token=" in call["url"]]
     assert [call["payload"] for call in field_calls] == [
         {"field_name": name, "type": field_type} for name, field_type in REQUIRED_FIELDS
@@ -129,7 +130,6 @@ def test_write_transcript_creates_missing_fields_then_record() -> None:
             "作者": "测试作者",
             "原链接": "https://v.douyin.com/test/",
             "时长（秒）": 12.5,
-            "语言": "zh",
             "采集时间": 1787054400000,
         }
     }
